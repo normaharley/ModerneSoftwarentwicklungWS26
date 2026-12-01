@@ -2,138 +2,86 @@
 
 > **Stand:** `main` `6bf46b3` · `uebung4` `4a67b44` · `uebung5` `d3547d3`, geprüft am 2026-12-01
 
-## Zweck
+Mit eVote sollen Bürgerinnen und Bürger online über städtische Themen abstimmen können. Fertig ist davon bisher der Kern: eine Stimme abgeben und ändern, höchstens eine pro Person, ohne dass am Stimmzettel steht, von wem sie kommt. Drumherum fehlt noch viel, zum Beispiel die Verwaltung der Abstimmungen, die Auswertung und die Oberfläche.
 
-eVote ist ein Online-Abstimmungssystem für Bürgerbefragungen (Anforderungen: [README des Projekts](../../README.md#funktionale-anforderungen)). Diese Dokumentation beschreibt, was davon gebaut ist, welche Entscheidungen warum getroffen wurden und wie sich `main`, `uebung4` und `uebung5` unterscheiden. Sie richtet sich an das Team und die Lehrperson. Die Übungsdokumente ([Übung 2](../Uebung2.md), [3](../Uebung3.md), [4](../Uebung4.md)) bleiben die Quelle für Herleitungen; hier wird verlinkt statt kopiert.
+Diese Dokumentation erklärt dem Team und der Lehrperson, was schon gebaut ist, warum wir es so gebaut haben und worin sich unsere Branches unterscheiden. Die ausführlichen Herleitungen stehen weiter in [Übung 2](../Uebung2.md), [Übung 3](../Uebung3.md) und [Übung 4](../Uebung4.md).
 
-Es gilt:
+## Wo steht was?
 
-- Dokumentiert wird nur, was Code, Dokumente oder Git-Historie belegen. Fehlt ein Grund, steht dort „Begründung nicht dokumentiert“.
-- Angenommen heißt nicht gebaut. Jede Funktion und jede Entscheidung trägt genau einen [Statuswert](#statuswerte); teilweise gebaute Entscheidungen sind in Teile (a, b, …) zerlegt.
-- Jeder Fakt hat einen Ort (siehe [Pflege](#pflege)).
+- [Architektur](Architektur.md): wie das System aufgeteilt ist und welchen Weg eine Stimme nimmt
+- [Implementierung](Implementierung.md): welche Klassen es gibt, was sie sicherstellen, Tests und CI
+- [Entscheidungen](Entscheidungen.md): was wir entschieden haben, warum, und ob es schon gebaut ist
+- [Branches](Branches.md): was auf welchem Branch liegt und was ein Merge brächte
+- [Offene Punkte](OffenePunkte.md): was noch zu klären ist, wo sich Dokumente widersprechen, welche Risiken bleiben
 
-## Lesereihenfolge
-
-| # | Datei | Beantwortet |
-|---|---|---|
-| 1 | README.md (diese Datei) | Worum geht es, welcher Stand gilt, wie pflegen wir die Dokumentation? |
-| 2 | [Architektur.md](Architektur.md) | Wie ist das System geschnitten, und welchen Weg nimmt eine Stimme? |
-| 3 | [Implementierung.md](Implementierung.md) | Welche Klassen gibt es, was sichern sie zu, welche Tests belegen es? |
-| 4 | [Entscheidungen.md](Entscheidungen.md) | Was wurde warum entschieden, und ist es gebaut? |
-| 5 | [Branches.md](Branches.md) | Was liegt auf welchem Branch, und was brächte ein Merge? |
-| 6 | [OffenePunkte.md](OffenePunkte.md) | Was ist offen, widersprüchlich oder riskant? |
-
-Für einen schnellen Überblick reichen 1, 2 und 6.
+Wer wenig Zeit hat, liest die Architektur und danach die offenen Punkte.
 
 ## Stand der Branches
 
-| Branch | Commit | Datum | Gegenüber `main` | Inhalt | Details |
-|---|---|---|---|---|---|
-| `main` | `6bf46b3` | 2026-11-24 | – | Shared Kernel, Value Objects von `identity`, Core `stimmabgabe`; Übung 4, Aufgaben 1–4 | [main](Branches.md#main) |
-| `uebung4` | `4a67b44` | 2026-11-25 | 2 voraus, 2 zurück | Übung 4, Aufgaben 5 und 6: mypy, import-linter, CI, typisierte Tests, Reflexion; `src/` unverändert | [uebung4](Branches.md#uebung4) |
-| `uebung5` | `d3547d3` | 2026-11-27 | 2 voraus, 14 zurück | Aufgabenblatt Übung 5 und zwei HTML-Prototypen; kein Code | [uebung5](Branches.md#uebung5) |
-
-Testzahlen und Prüfergebnisse je Branch: [Implementierung, Prüfläufe](Implementierung.md#prüfläufe).
+| Branch | Commit | Datum | Was liegt dort? |
+|---|---|---|---|
+| `main` | `6bf46b3` | 2026-11-24 | Shared Kernel, Value Objects von `identity`, Core `stimmabgabe` (Übung 4, Aufgaben 1–4) |
+| `uebung4` | `4a67b44` | 2026-11-25 | Zusätzlich mypy, import-linter und die Reflexion (Aufgaben 5 und 6), gleicher Code in `src/` |
+| `uebung5` | `d3547d3` | 2026-11-27 | Aufgabenblatt zu Übung 5 und zwei HTML-Prototypen, ohne den Code aus Übung 4 |
 
 ## Schnellstart
 
-Voraussetzung ist [uv](https://docs.astral.sh/uv/). Alle Befehle: [README des Projekts](../../README.md#schnellstart).
+Du brauchst nur [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv sync         # Abhängigkeiten installieren
+uv sync         # einmalig: Abhängigkeiten installieren
 uv run pytest   # Tests ausführen
-make check      # alle Prüfungen der CI
+make check      # alles prüfen, was auch die CI prüft
 ```
 
-`uv run modernesoftwarentwicklungws26` gibt bisher nur eine Begrüßung aus (offener Punkt [R4](Entscheidungen.md#r4--main-aus-der-projektvorlage)). Eine Oberfläche oder HTTP-Schnittstelle gibt es nicht.
+Zum Anklicken gibt es noch nichts: `uv run modernesoftwarentwicklungws26` gibt nur eine Begrüßung aus.
 
-Dateien anderer Branches lassen sich ohne Branchwechsel lesen:
+## Was bedeutet welcher Status?
 
-```bash
-git show origin/uebung5:documentation/Uebung5.md
-git diff main...origin/uebung4
-```
+Beschlossen heißt bei uns nicht gebaut. Deshalb hat jede Entscheidung genau einen Status. Ist nur ein Teil gebaut, teilen wir sie auf (a, b, …).
+
+| Status | Heißt |
+|---|---|
+| `umgesetzt (main)` | steht auf `main` im Code oder in der Konfiguration |
+| `umgesetzt (nur uebung4)` | gibt es bisher nur auf `uebung4` |
+| `Prototyp (nur uebung5)` | zum Anschauen, nicht mit dem Code verbunden |
+| `entworfen, nicht gebaut` | aufgeschrieben, aber auf keinem der drei Branches im Code |
+| `offen` | noch nicht entschieden oder noch nicht nachgezogen |
+| `verworfen` | haben wir abgelehnt |
+| `überholt` | galt früher, wurde ersetzt |
 
 ## Begriffe
 
-| Begriff | Bedeutung im Projekt |
-|---|---|
-| Bounded Context | Fachlich abgegrenzter Bereich mit eigenem Modell; bei uns ein Python-Package |
-| Core / Supporting / Generic | Art der Subdomain: Kern des Nutzens / nötig, aber einfach / Standardproblem |
-| Context Map | Übersicht, welche Contexts voneinander abhängen; U (Upstream) liefert, D (Downstream) nutzt |
-| Shared Kernel | Kleiner, gemeinsam genutzter Teil (`shared`) |
-| Value Object | Unveränderliches Objekt ohne Identität, das sich beim Erzeugen selbst prüft |
-| Aggregate, Aggregate Root | Objekte, die gemeinsam geladen und gespeichert werden; nur die Root wird von außen angesprochen und schützt die Invarianten |
-| Invariante | Regel, die immer gelten muss |
-| Domain Service | Fachlogik, die zu keinem einzelnen Aggregate gehört |
-| Repository | Speichert und lädt Aggregates |
-| Port / Adapter | Schnittstelle in der Domäne / ihre technische Umsetzung |
-| `Protocol` | Python-Schnittstelle (`typing.Protocol`); eine Klasse erfüllt sie ohne Vererbung, allein durch passende Methoden |
-| ACL (Anti-Corruption Layer) | Schicht, die ein fremdes Modell vom eigenen fernhält |
-| Open Host Service, Published Language | Öffentlich angebotene Schnittstelle bzw. gemeinsame Sprache zwischen Contexts |
-| Domain-Event | Fachliches Ereignis. *Intern* bleibt im Context, ein *Integration-Event* stößt einen anderen Context an |
-| Stichtag, Wählerverzeichnis | Zeitpunkt, zu dem feststeht, wer bei einer Abstimmung wahlberechtigt ist / die dazu erstellte Liste |
-| `MeldeId` | Kennung eines Eintrags im Melderegister |
-| Einladungscode | Per Post versandter Code, mit dem sich eine Person einmalig verifiziert |
-| `WaehlerToken` | Pseudonym einer Person für genau eine Abstimmung, abgeleitet per HMAC |
-| HMAC | Prüfsumme über eine Nachricht mit geheimem Schlüssel; ohne Schlüssel nicht nachrechenbar |
-| TDD, Test-Double | Test vor Code / Ersatzobjekt für eine fremde Abhängigkeit im Test |
-
-## Statuswerte
-
-| Status | Bedeutung |
-|---|---|
-| `umgesetzt (main)` | Im Code oder in der Konfiguration von `main` vorhanden |
-| `umgesetzt (nur uebung4)` | Nur auf `uebung4` vorhanden |
-| `Prototyp (nur uebung5)` | Anschauungsmaterial auf `uebung5`, ohne Anbindung an den Code |
-| `entworfen, nicht gebaut` | In einem Dokument festgelegt, auf keinem Branch im Code |
-| `offen` | Noch nicht entschieden, oder beschlossene Nacharbeit fehlt |
-| `verworfen` | Vorschlag wurde abgelehnt |
-| `überholt` | Galt früher, wurde durch etwas anderes ersetzt |
+- **Bounded Context:** ein fachlich abgegrenzter Bereich mit eigenem Modell, bei uns ein Python-Package. Der **Core** ist der wichtigste davon.
+- **Shared Kernel:** die wenigen Typen, die mehrere Contexts gemeinsam nutzen (`shared`).
+- **Value Object:** ein unveränderlicher Wert, der sich beim Erzeugen selbst prüft, etwa eine E-Mail-Adresse.
+- **Aggregate (Root):** Objekte, die zusammen gespeichert werden. Nur die Root wird von außen angesprochen und wacht über die Regeln (**Invarianten**).
+- **Port und Adapter:** die Schnittstelle, die ein Context braucht, und der Code, der sie erfüllt. Ports sind bei uns ein `Protocol`: Es reicht, passende Methoden zu haben, erben muss man nicht.
+- **Repository:** speichert und lädt Aggregates.
+- **ACL (Anti-Corruption Layer):** hält ein fremdes Modell vom eigenen fern.
+- **Open Host Service, Published Language:** was ein Context anderen offiziell anbietet, und die Begriffe dafür.
+- **Domain-Event:** etwas, das fachlich passiert ist. *Interne* Events bleiben im Context, *Integration-Events* lösen in einem anderen etwas aus.
+- **Melderegister, `MeldeId`:** das externe Register der Gemeldeten und die Kennung eines Eintrags darin.
+- **Wählerverzeichnis, Stichtag:** die Liste der Wahlberechtigten einer Abstimmung und der Tag, zu dem sie erstellt wird.
+- **`WaehlerToken`:** Pseudonym einer Person für genau eine Abstimmung, berechnet per **HMAC**, also als Prüfsumme mit geheimem Schlüssel.
+- **Test-Double:** Ersatzobjekt, das im Test einen fehlenden Teil spielt.
 
 ## Pflege
 
-**Ein Fakt, ein Ort.** Andere Dateien verlinken darauf:
+Jede Information hat genau einen Ort, alles andere verlinkt darauf:
 
-| Fakt | Ort |
-|---|---|
-| Commit und Datum der Branches | [Statustabelle](#stand-der-branches) |
-| Commits, Änderungen und offene Aufgaben je Branch | [Branches.md](Branches.md) |
-| Testzahlen, Prüfergebnisse, Werkzeuge, CI | [Implementierung.md](Implementierung.md) |
-| Contexts, Abhängigkeiten, Events, Schnittstellen | [Architektur.md](Architektur.md) |
-| Entscheidungen, Begründungen, Status | [Entscheidungen.md](Entscheidungen.md) |
-| Schwächen, Widersprüche, Risiken, Fragen | [OffenePunkte.md](OffenePunkte.md) |
+- Neue Klasse oder neuer Test: Implementierung
+- Neuer Context, neue Schnittstelle, neues Event: Architektur
+- Neue Entscheidung: Entscheidungen, mit der nächsten freien E-Nummer. Alte Nummern vergeben wir nicht neu.
+- Neuer Commit auf einem Branch: Branches und die Tabelle oben
+- Neue Frage, neuer Widerspruch, neues Risiko: Offene Punkte
 
-**Was ändere ich wo?**
-
-| Änderung | Anpassen |
-|---|---|
-| Neue oder geänderte Klasse | Implementierung (Paket, Invarianten, Tests); bei neuer Schnittstelle oder neuem Event auch Architektur |
-| Neuer Context | Architektur (Context Map, Tabelle), Implementierung, Eintrag unter „Nicht gebaute Contexts“ in OffenePunkte entfernen |
-| Neue Entscheidung | Entscheidungen: Indexzeile und Abschnitt mit nächster freier E-Nummer. IDs werden nie wiederverwendet |
-| Entscheidung gebaut oder verworfen | Status in der Indexzeile ändern, Folgen im Abschnitt anpassen; nur teilweise gebaut heißt aufteilen |
-| Neuer Commit auf einem Branch | Branches und Statustabelle |
-| Neue oder geklärte Lücke, Widerspruch, Risiko | OffenePunkte; Geklärtes mit Commit als erledigt markieren |
-| Neues Übungsblatt | Lesereihenfolge nicht ändern; Fakten in die passenden Dateien, Blatt verlinken |
-
-Personennamen und E-Mail-Adressen gehören nicht in diese Dateien.
-
-**Links:** Dateien, die auf `main` liegen und dort gleich sind, werden relativ verlinkt. Dateien, die nur auf einem anderen Branch liegen oder dort anders aussehen, bekommen einen GitHub-Permalink mit vollem Commit-SHA; ein relativer Link würde auf `main` ins Leere zeigen.
+Aufgeschrieben wird nur, was sich belegen lässt. Kennen wir den Grund nicht, steht dort „Begründung nicht dokumentiert“. Namen und E-Mail-Adressen lassen wir weg. Dateien auf `main` verlinken wir relativ, Dateien anderer Branches als GitHub-Permalink mit vollem Commit-SHA.
 
 **Nach einem Merge nach `main`:**
 
-1. `git fetch` ausführen und die neuen SHAs der Branches notieren.
-2. Prüfen, und zwar außerhalb des Arbeitsverzeichnisses, damit keine Dateien im Repository entstehen:
-
-   ```bash
-   mkdir /pfad/ausserhalb/main
-   git archive <sha> | tar -x -C /pfad/ausserhalb/main
-   cd /pfad/ausserhalb/main && uv sync --locked && make check
-   ```
-
-3. Die Zeile „Stand“ am Anfang aller sechs Dateien aktualisieren.
-4. Statustabelle (hier) und [Prüfläufe](Implementierung.md#prüfläufe) mit den neuen Ergebnissen aktualisieren.
-5. In Entscheidungen und Architektur `umgesetzt (nur uebung4)` auf `umgesetzt (main)` setzen, soweit der Merge das belegt, und Permalinks auf Dateien, die jetzt auf `main` liegen, durch relative Links ersetzen.
-6. In Branches den Abschnitt des gemergten Branches auf den Merge-Commit kürzen.
-7. In OffenePunkte Erledigtes markieren und neue Widersprüche aufnehmen.
-8. Alle Links und IDs prüfen; bei Permalinks zusätzlich `git cat-file -e <sha>:<pfad>`.
+1. `git fetch`, dann `uv sync --locked` und `make check` auf dem neuen Stand laufen lassen.
+2. Die „Stand“-Zeile in allen sechs Dateien, die Tabelle oben und die [Prüfläufe](Implementierung.md#prüfläufe) aktualisieren.
+3. Statuswerte anpassen, zum Beispiel von `umgesetzt (nur uebung4)` auf `umgesetzt (main)`.
+4. Permalinks auf Dateien, die jetzt auf `main` liegen, durch relative Links ersetzen.
+5. Erledigte offene Punkte abhaken.

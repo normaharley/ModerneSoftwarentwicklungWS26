@@ -1,204 +1,106 @@
 # Implementierung
 
-> **Stand:** `main` `6bf46b3` · `uebung4` `4a67b44` · `uebung5` `d3547d3`, geprüft am 2026-12-01. Begriffe und Statuswerte: [README](README.md#begriffe).
+> **Stand:** `main` `6bf46b3` · `uebung4` `4a67b44` · `uebung5` `d3547d3`, geprüft am 2026-12-01. Begriffe erklärt die [README](README.md#begriffe).
 
-Alle Pakete liegen unter [src/modernesoftwarentwicklungws26/](../../src/modernesoftwarentwicklungws26/), die Tests spiegeln die Struktur unter [tests/](../../tests/). `src/` ist auf `main` und `uebung4` identisch. Auf `uebung5` besteht `src/` nur aus `main()` (Stand vor Übung 4, siehe [Branches](Branches.md#uebung5)).
+Der Code liegt unter [src/modernesoftwarentwicklungws26/](../../src/modernesoftwarentwicklungws26/), die Tests spiegeln diese Struktur unter [tests/](../../tests/). Auf `main` und `uebung4` ist `src/` identisch, auf `uebung5` gibt es dort nur `main()`.
 
-Öffentlich heißt hier: ohne führenden Unterstrich. Von Testhilfen abgesehen sind alle Klassen aus `src/` aufgeführt.
+Wo geprüft wird, gilt: Ein ungültiger Wert ergibt einen `ValueError`, ein falscher Typ einen `TypeError`. Value Objects, IDs und Events lassen sich nach dem Erzeugen nicht mehr ändern.
 
-## Paket `modernesoftwarentwicklungws26`
+## shared
 
-**Zweck:** Wurzel-Package. Enthält nur die Startfunktion aus der Projektvorlage ([R4](Entscheidungen.md#r4--main-aus-der-projektvorlage)).
+Hier liegt nur, was mehrere Contexts brauchen: typsichere IDs und die Basisklasse der Events.
 
-**Quelle:** [`__init__.py`](../../src/modernesoftwarentwicklungws26/__init__.py)
-
-| Öffentlich | Beschreibung |
-|---|---|
-| `main()` | Gibt „Hello from modernesoftwarentwicklungws26!“ aus |
-
-**Tests:** [tests/test_main.py](../../tests/test_main.py): `test_main_prints_greeting`.
-
-## Paket `shared` (Shared Kernel)
-
-**Zweck:** Typen, die mehrere Contexts teilen: IDs und die Basisklasse der Events ([E12](Entscheidungen.md#e12--kleiner-shared-kernel)).
-
-**Quelle:** [`ids.py`](../../src/modernesoftwarentwicklungws26/shared/ids.py), [`events.py`](../../src/modernesoftwarentwicklungws26/shared/events.py)
-
-| Klasse | Öffentlich | Beschreibung |
+| Klasse | Öffentlich | Was sie sicherstellt |
 |---|---|---|
-| `EntitaetsId` | `wert`, `neu()` | Basis aller IDs über einer UUID |
-| `PersonId` | erbt von `EntitaetsId` | ID einer Person |
-| `AbstimmungId` | erbt von `EntitaetsId` | ID einer Abstimmung |
-| `OptionId` | erbt von `EntitaetsId` | ID einer Abstimmungsoption |
-| `DomainEvent` | `zeitpunkt` | Unveränderliche Basis aller Events, bewusst ohne Metadaten |
+| `EntitaetsId` | `wert`, `neu()` | Der Wert ist eine UUID. IDs verschiedener Typen sind nie gleich, auch bei gleicher UUID. |
+| `PersonId` | erbt von `EntitaetsId` | wie oben |
+| `AbstimmungId` | erbt von `EntitaetsId` | wie oben |
+| `OptionId` | erbt von `EntitaetsId` | wie oben |
+| `DomainEvent` | `zeitpunkt` | Kein weiteres Feld. Ein Test verhindert, dass jemand Personenbezug ergänzt. |
 
-| Invariante | Verhalten | Test |
+Code: [ids.py](../../src/modernesoftwarentwicklungws26/shared/ids.py), [events.py](../../src/modernesoftwarentwicklungws26/shared/events.py). Tests: [test_ids.py](../../tests/shared/test_ids.py), [test_events.py](../../tests/shared/test_events.py).
+
+## identity
+
+Gebaut sind nur die Value Objects. Personen, Einladungscodes als Aggregate und das Wählerverzeichnis [fehlen noch](OffenePunkte.md#was-noch-nicht-gebaut-ist).
+
+| Klasse | Öffentlich | Was sie sicherstellt |
 |---|---|---|
-| `wert` ist eine UUID | sonst `TypeError` | `test_wert_muss_uuid_sein` |
-| IDs verschiedener Typen sind nie gleich | `PersonId(u) != AbstimmungId(u)` | `test_ids_verschiedener_typen_sind_nie_gleich` |
-| IDs sind unveränderlich | Zuweisung ergibt `FrozenInstanceError` | `test_id_ist_unveraenderlich` |
-| IDs sind nach Wert gleich | gleiche UUID, gleicher Typ | `test_gleichheit_und_hash_nach_wert` |
-| `neu()` erzeugt eine neue ID des eigenen Typs | | `test_neu_erzeugt_id_vom_eigenen_typ`, `test_neu_erzeugt_unterschiedliche_ids` |
-| `DomainEvent` hat genau das Feld `zeitpunkt` | Metadaten sind ausgeschlossen | `test_domain_event_traegt_nur_den_zeitpunkt` |
-| Events sind unveränderlich und nach Wert gleich | | `test_event_ist_unveraenderlich`, `test_events_sind_gleich_nach_wert`, `test_event_traegt_zeitpunkt_und_nutzdaten` |
+| `EmailAdresse` | `wert` | Gültiges Format in ASCII, wird klein geschrieben gespeichert. |
+| `Adresse` | `strasse`, `hausnummer`, `plz`, `ort` | Kein Feld ist leer, die PLZ hat genau fünf Ziffern. |
+| `EinladungscodeWert` | `wert`, `neu()` | Zwölf Zeichen Crockford-Base32. `neu()` erzeugt einen zufälligen Code. |
+| `MeldeId` | `wert` | Nicht leer. Das Format bestimmt das Melderegister. |
 
-**Tests:** [tests/shared/test_ids.py](../../tests/shared/test_ids.py), [tests/shared/test_events.py](../../tests/shared/test_events.py).
+Code: [value_objects.py](../../src/modernesoftwarentwicklungws26/identity/domain/model/value_objects.py). Tests: [test_value_objects.py](../../tests/identity/domain/model/test_value_objects.py), darunter auch ungewöhnliche Fälle wie das Kelvin-Zeichen in einer E-Mail-Adresse oder arabische Ziffern in der PLZ.
 
-## Paket `identity`
+## stimmabgabe
 
-**Zweck:** Konten, Verifizierung, Einladungscodes und Wählerverzeichnis. Gebaut sind nur die Value Objects; Person, Einladungscode und Wählerverzeichnis fehlen ([nicht gebaute Contexts](OffenePunkte.md#nicht-gebaute-contexts-und-bausteine)). `identity` importiert `shared` bisher nicht.
+Das Herzstück. Hier entsteht der Stimmzettel, und hier stehen die Regeln, die eine faire Abstimmung ausmachen. Den Ablauf zeigt [Der Weg einer Stimme](Architektur.md#der-weg-einer-stimme).
 
-**Quelle:** [`value_objects.py`](../../src/modernesoftwarentwicklungws26/identity/domain/model/value_objects.py)
-
-| Klasse | Öffentlich | Beschreibung |
+| Klasse | Öffentlich | Was sie sicherstellt |
 |---|---|---|
-| `EmailAdresse` | `wert` | E-Mail-Adresse, wird klein geschrieben gespeichert |
-| `Adresse` | `strasse`, `hausnummer`, `plz`, `ort` | Postanschrift in Deutschland |
-| `EinladungscodeWert` | `wert`, `neu()` | Einladungscode: 12 Zeichen Crockford-Base32 |
-| `MeldeId` | `wert` | Kennung eines Meldeeintrags, Format vom Melderegister bestimmt |
+| `StimmzettelId` | erbt von `EntitaetsId` | Bleibt im Context, deshalb nicht in `shared`. |
+| `Stimme` | `ausgewaehlte_option` | Zeigt auf genau eine `OptionId`. |
+| `WaehlerToken` | `wert` | 64 kleine Hex-Zeichen. |
+| `StimmeAbgegeben` | `stimmzettel_id`, `abstimmung_id` | Event ohne Person, Token und Option. |
+| `Stimmzettel` | `id`, `abstimmung_id`, `waehler_token`, `abgegeben_am`, `stimme`, `geaendert_am`, `abgeben()`, `aendern()`, `ereignisse_abholen()` | Kennt keine `PersonId`. Zeitpunkte brauchen eine Zeitzone, eine Änderung liegt nie vor der Abgabe. |
+| `StimmzettelRepository` (`Protocol`) | `speichern()`, `finde_nach_teilnahme()`, `finde_alle_zu_abstimmung()` | Port zum Speichern. |
+| `WahlberechtigungPruefer` (`Protocol`) | `darf_abstimmen()` | Port zu `identity`, antwortet nur mit ja oder nein. |
+| `AbstimmungsInfo` (`Protocol`) | `ist_offen()`, `option_ids()` | Port zu `abstimmung`. |
+| `StimmabgabeService` | `stimme_abgeben()`, `stimme_aendern()`, `hat_teilgenommen()`, `zaehle_stimmen()` | Nur Berechtigte, nur in offenen Abstimmungen, nur gültige Optionen, höchstens eine Stimme. Ändern geht erst nach dem Abgeben. |
+| `WaehlerTokenService` | `erzeuge_token()` | Gleiche Person und Abstimmung ergeben immer dasselbe Token. Das Geheimnis hat mindestens 32 Bytes (`MINDESTLAENGE_GEHEIMNIS`) und taucht nicht im `repr` auf. |
+| `InMemoryStimmzettelRepository` | `speichern()`, `finde_nach_teilnahme()`, `finde_alle_zu_abstimmung()` | Speichert nur im Arbeitsspeicher. |
 
-Alle Value Objects sind `@dataclass(frozen=True)`, prüfen in `__post_init__` und melden ungültige Werte mit `ValueError`, einen falschen Typ mit `TypeError` ([A4](Entscheidungen.md#abweichungen-a1a17)).
+Code: [Modell](../../src/modernesoftwarentwicklungws26/stimmabgabe/domain/model/), [Repository](../../src/modernesoftwarentwicklungws26/stimmabgabe/domain/repository/), [Services](../../src/modernesoftwarentwicklungws26/stimmabgabe/domain/service/), [Infrastruktur](../../src/modernesoftwarentwicklungws26/stimmabgabe/infrastructure/).
 
-| Invariante | Verhalten | Test |
-|---|---|---|
-| E-Mail ist gültig (ASCII, Domain mit TLD) | sonst `ValueError` | `test_email_ungueltig_wirft_value_error` |
-| E-Mail wird klein geschrieben, Gleichheit und Hash unabhängig von Groß-/Kleinschreibung | Prüfung auf der Roheingabe, danach klein | `test_email_wird_klein_geschrieben_gespeichert`, `test_email_gleich_und_gleicher_hash_unabhaengig_von_gross_klein` |
-| Kein Adressfeld ist leer oder nur Leerraum | sonst `ValueError` | `test_adresse_leeres_feld_wirft_value_error` |
-| PLZ hat genau 5 ASCII-Ziffern | sonst `ValueError`, bei `int` `TypeError` | `test_adresse_ungueltige_plz_wirft_value_error`, `test_adresse_plz_als_int_wirft_type_error` |
-| Einladungscode besteht aus 12 Zeichen des Crockford-Alphabets | sonst `ValueError` | `test_einladungscode_ungueltig_wirft_value_error`, `test_einladungscode_verbotenes_zeichen_wirft_value_error`, `test_einladungscode_jedes_erlaubte_zeichen` |
-| `EinladungscodeWert.neu()` nutzt das ganze Alphabet und erzeugt verschiedene Codes | Zufall aus `secrets` | `test_einladungscode_neu_erzeugt_gueltigen_code`, `test_einladungscode_neu_erzeugt_unterschiedliche_codes`, `test_einladungscode_neu_nutzt_das_ganze_alphabet` |
-| `MeldeId` ist nicht leer, Wert bleibt unverändert | sonst `ValueError` | `test_melde_id_leer_wirft_value_error`, `test_melde_id_wird_unveraendert_uebernommen` |
-| Value Objects sind unveränderlich und nach Wert gleich | | `test_email_ist_unveraenderlich`, `test_adresse_ist_unveraenderlich`, `test_einladungscode_ist_unveraenderlich`, `test_melde_id_ist_unveraenderlich`, `test_melde_id_gleich_und_gleicher_hash_nach_wert`, `test_adresse_gleichheit_nach_wert` |
+Tests: [Value Objects](../../tests/stimmabgabe/domain/model/test_value_objects.py), [Stimmzettel](../../tests/stimmabgabe/domain/model/test_stimmzettel.py), [StimmabgabeService](../../tests/stimmabgabe/domain/service/test_stimmabgabe_service.py), [WaehlerTokenService](../../tests/stimmabgabe/domain/service/test_waehler_token_service.py). Diese vier Tests sollte man kennen:
 
-Weitere Fälle (gültige Beispiele, Grenzfälle) in [tests/identity/domain/model/test_value_objects.py](../../tests/identity/domain/model/test_value_objects.py).
+- `test_gespeicherter_stimmzettel_kennt_die_person_nicht`: das Wahlgeheimnis
+- `test_zweite_stimme_wird_abgelehnt`: höchstens eine Stimme
+- `test_berechtigung_wird_pro_abstimmung_geprueft`: das Wählerverzeichnis gilt pro Abstimmung
+- `test_bekannter_wert`: friert das Token-Format ein, sonst fände niemand seinen Stimmzettel wieder
 
-## Paket `stimmabgabe`
+Das In-Memory-Repository hat keine eigenen Tests, es läuft in denen des Service mit. Die Ports zu den anderen Contexts erfüllen bisher nur Test-Doubles.
 
-**Zweck:** Core der Anwendung: Stimmzettel abgeben und ändern, höchstens eine Stimme pro Person und Abstimmung, Wahlgeheimnis. Ablauf: [Der Weg einer Stimme](Architektur.md#der-weg-einer-stimme).
+## Startfunktion
 
-### `stimmabgabe.domain.model`
-
-**Quelle:** [`value_objects.py`](../../src/modernesoftwarentwicklungws26/stimmabgabe/domain/model/value_objects.py), [`stimmzettel.py`](../../src/modernesoftwarentwicklungws26/stimmabgabe/domain/model/stimmzettel.py)
-
-| Klasse | Öffentlich | Beschreibung |
-|---|---|---|
-| `StimmzettelId` | erbt von `EntitaetsId` | ID eines Stimmzettels; liegt bewusst nicht in `shared` ([A8](Entscheidungen.md#abweichungen-a1a17)) |
-| `Stimme` | `ausgewaehlte_option` | Wahl genau einer Option |
-| `WaehlerToken` | `wert` | Pseudonym: 64 Hex-Zeichen, klein |
-| `StimmeAbgegeben` | `stimmzettel_id`, `abstimmung_id`, dazu `zeitpunkt` aus `DomainEvent` | Internes Event ohne Person, Token und Option |
-| `Stimmzettel` | `id`, `abstimmung_id`, `waehler_token`, `abgegeben_am`, `stimme`, `geaendert_am`, `abgeben(…)` (Fabrikmethode), `aendern(…)`, `ereignisse_abholen()` | Aggregate Root |
-
-| Invariante | Verhalten | Test |
-|---|---|---|
-| Eine Stimme verweist auf genau eine `OptionId` | sonst `TypeError` | `test_stimme_akzeptiert_nur_option_id`, `test_stimme_verweist_auf_genau_eine_option` |
-| Eine Stimme ist unveränderlich und nach Wert gleich | | `test_stimme_ist_unveraenderlich`, `test_stimmen_sind_gleich_nach_option` |
-| Ein Token hat genau 64 Hex-Zeichen (klein) | sonst `ValueError` | `test_waehler_token_ungueltig_wirft_value_error`, `test_waehler_token_gueltig` |
-| Stimmzettel enthält statt einer `PersonId` nur das Token | | `test_stimmzettel_enthaelt_keine_person_id` |
-| Zeitpunkte haben eine Zeitzone | sonst `ValueError` | `test_abgeben_ohne_zeitzone_wirft_value_error`, `test_aendern_ohne_zeitzone_wirft_value_error` |
-| Eine Änderung liegt nicht vor der Abgabe | sonst `ValueError`, Zettel bleibt unverändert | `test_aendern_vor_der_abgabe_wirft_value_error` |
-| Ändern ersetzt die Stimme und setzt `geaendert_am` | | `test_aendern_ersetzt_die_stimme` |
-| Beim Abgeben entsteht genau ein `StimmeAbgegeben` ohne Personenbezug | | `test_abgeben_erzeugt_genau_ein_event_ohne_personenbezug`, `test_abgeben_legt_stimmzettel_an` |
-| `ereignisse_abholen()` leert die Liste | | `test_ereignisse_abholen_leert_die_liste` |
-
-**Tests:** [test_value_objects.py](../../tests/stimmabgabe/domain/model/test_value_objects.py), [test_stimmzettel.py](../../tests/stimmabgabe/domain/model/test_stimmzettel.py).
-
-### `stimmabgabe.domain.repository`
-
-**Quelle:** [`stimmzettel_repository.py`](../../src/modernesoftwarentwicklungws26/stimmabgabe/domain/repository/stimmzettel_repository.py)
-
-| Klasse | Öffentlich | Beschreibung |
-|---|---|---|
-| `StimmzettelRepository` (`Protocol`) | `speichern(…)`, `finde_nach_teilnahme(…)`, `finde_alle_zu_abstimmung(…)` | Port für die Speicherung von Stimmzetteln |
-
-### `stimmabgabe.domain.service`
-
-**Quelle:** [`stimmabgabe_service.py`](../../src/modernesoftwarentwicklungws26/stimmabgabe/domain/service/stimmabgabe_service.py), [`waehler_token_service.py`](../../src/modernesoftwarentwicklungws26/stimmabgabe/domain/service/waehler_token_service.py)
-
-| Klasse | Öffentlich | Beschreibung |
-|---|---|---|
-| `WahlberechtigungPruefer` (`Protocol`) | `darf_abstimmen(…)` | Port zu `identity` |
-| `AbstimmungsInfo` (`Protocol`) | `ist_offen(…)`, `option_ids(…)` | Port zu `abstimmung` |
-| `StimmabgabeService` | `stimme_abgeben(…)`, `stimme_aendern(…)`, `hat_teilgenommen(…)`, `zaehle_stimmen(…)` | Regeln, die kein Aggregate allein sichern kann |
-| `WaehlerTokenService` | `erzeuge_token(…)` | Leitet `HMAC-SHA256(geheimnis, person_id.bytes + abstimmung_id.bytes)` ab ([E5](Entscheidungen.md#e5--waehlertoken-per-hmac)) |
-| `MINDESTLAENGE_GEHEIMNIS` (Konstante) | – | 32 Bytes |
-
-| Invariante | Verhalten | Test |
-|---|---|---|
-| Nur Berechtigte stimmen ab, geprüft pro Abstimmung | sonst `ValueError`, nichts gespeichert | `test_nicht_berechtigte_person_wird_abgelehnt`, `test_berechtigung_wird_pro_abstimmung_geprueft` |
-| Nur in offenen Abstimmungen, beim Abgeben und beim Ändern | sonst `ValueError` | `test_geschlossene_abstimmung_wird_abgelehnt`, `test_aendern_nach_schluss_wird_abgelehnt` |
-| Nur Optionen der Abstimmung | sonst `ValueError` | `test_fremde_option_wird_abgelehnt`, `test_aendern_auf_fremde_option_wird_abgelehnt` |
-| Höchstens ein Stimmzettel pro Person und Abstimmung | sonst `ValueError` | `test_zweite_stimme_wird_abgelehnt`, `test_dieselbe_person_darf_in_einer_anderen_abstimmung_abstimmen` |
-| Ändern nur nach Abgabe | sonst `ValueError` | `test_aendern_ohne_abgegebene_stimme_wird_abgelehnt` |
-| Gespeicherter Zettel kennt die Person nicht | | `test_gespeicherter_stimmzettel_kennt_die_person_nicht` |
-| Abgeben und Ändern ändern Teilnahme bzw. Auszählung | | `test_stimme_abgeben`, `test_stimme_aendern` |
-| `zaehle_stimmen` zählt Stimmen pro Option | | `test_zaehle_stimmen_ueber_mehrere_personen`, `test_zaehle_stimmen_ohne_stimmen` |
-| Geheimnis ist `bytes` mit mindestens 32 Bytes | `TypeError` bzw. `ValueError` | `test_geheimnis_als_text_wirft_type_error`, `test_zu_kurzes_geheimnis_wirft_value_error` |
-| Geheimnis erscheint nicht in `repr` | | `test_geheimnis_erscheint_nicht_in_repr` |
-| Gleiche Eingabe ergibt dasselbe Token, Format ist festgeschrieben | | `test_gleiche_eingabe_gleiches_token`, `test_bekannter_wert` |
-| Andere Person, Abstimmung oder anderes Geheimnis ergibt ein anderes Token | | `test_andere_person_anderes_token`, `test_andere_abstimmung_anderes_token`, `test_anderes_geheimnis_anderes_token` |
-| Token enthält die `PersonId` nicht | | `test_token_enthaelt_die_person_id_nicht` |
-| Vertauschte Argumente werden erkannt | `TypeError` | `test_vertauschte_argumente_werfen_type_error` |
-
-`hat_teilgenommen` und `zaehle_stimmen` prüfen nichts weiter; `zaehle_stimmen` liefert auch während einer offenen Abstimmung Zwischenstände ([R1](Entscheidungen.md#r1--zwischenergebnisse-während-der-abstimmung)).
-
-**Tests:** [test_stimmabgabe_service.py](../../tests/stimmabgabe/domain/service/test_stimmabgabe_service.py) (mit den Test-Doubles `FakeBerechtigung` und `FakeAbstimmungen`), [test_waehler_token_service.py](../../tests/stimmabgabe/domain/service/test_waehler_token_service.py).
-
-### `stimmabgabe.infrastructure`
-
-**Quelle:** [`in_memory_stimmzettel_repository.py`](../../src/modernesoftwarentwicklungws26/stimmabgabe/infrastructure/in_memory_stimmzettel_repository.py)
-
-| Klasse | Öffentlich | Beschreibung |
-|---|---|---|
-| `InMemoryStimmzettelRepository` | `speichern(…)`, `finde_nach_teilnahme(…)`, `finde_alle_zu_abstimmung(…)` | Erfüllt `StimmzettelRepository` im Speicher |
-
-Bewusste Grenzen laut Code-Kommentar (`shortcut:`): lineare Suche, kein Unique-Constraint. Eigene Tests gibt es nicht; die Klasse wird über die Tests des `StimmabgabeService` ausgeführt.
+`main()` im [Wurzel-Package](../../src/modernesoftwarentwicklungws26/__init__.py) stammt aus der Projektvorlage und gibt nur eine Begrüßung aus ([R4](Entscheidungen.md#r4-main-aus-der-projektvorlage)). Getestet in [test_main.py](../../tests/test_main.py).
 
 ## Werkzeuge und CI
 
-| Werkzeug | main | uebung4 | uebung5 |
-|---|---|---|---|
-| Python | `.python-version` 3.12, `requires-python >=3.12` | wie main | wie main |
-| uv mit `uv.lock`, Build-Backend `uv_build` | ja | ja | ja |
-| pytest (`--import-mode=importlib`, Coverage für das Package) | ja | ja | pytest ohne `--import-mode=importlib`, nur `tests/test_main.py` |
-| Ruff: `check` und `format --check`, Zeilenlänge 100, Regeln E, F, I, B, UP | ja | ja | ja |
-| mypy (`strict`, für `tests.*` ist `comparison-overlap` abgeschaltet) | – | ja | – |
-| import-linter, 4 Verträge | – | ja | – |
+Alle drei Branches nutzen Python ab 3.12, uv mit `uv.lock`, Ruff und pytest mit Coverage. Auf `uebung4` kommen mypy im strengen Modus und import-linter dazu. Die Konfiguration steht auf `main` in [pyproject.toml](../../pyproject.toml), [Makefile](../../Makefile) und [ci.yml](../../.github/workflows/ci.yml).
 
-Konfiguration auf `main`: [pyproject.toml](../../pyproject.toml), [Makefile](../../Makefile), [ci.yml](../../.github/workflows/ci.yml). Auf `uebung4`: [pyproject.toml](https://github.com/normaharley/ModerneSoftwarentwicklungWS26/blob/4a67b445d899c81fc182a36162fed16e9234419d/pyproject.toml#L38-L87), [Makefile](https://github.com/normaharley/ModerneSoftwarentwicklungWS26/blob/4a67b445d899c81fc182a36162fed16e9234419d/Makefile), [ci.yml](https://github.com/normaharley/ModerneSoftwarentwicklungWS26/blob/4a67b445d899c81fc182a36162fed16e9234419d/.github/workflows/ci.yml).
+Die CI läuft auf GitHub Actions bei jedem Push und bei Pull Requests auf `main`. Sie hat zwei Jobs, die nacheinander laufen:
 
-Die CI (GitHub Actions, [E2](Entscheidungen.md#e2--github-actions-als-ci-plattform)) läuft bei jedem Push auf jedem Branch und bei Pull Requests auf `main`. Beide Jobs installieren mit `uv sync --locked` genau die Versionen aus `uv.lock`:
-
-| Job | Schritte auf `main` | zusätzlich auf `uebung4` |
+| Job | `main` und `uebung5` | zusätzlich auf `uebung4` |
 |---|---|---|
-| `lint` | Ruff `check`, Ruff `format --check` | `mypy`, `lint-imports` |
-| `test` (nach `lint`) | pytest mit Coverage, Upload von `coverage.xml` als Artefakt | – |
+| `lint` | Ruff prüft Code und Formatierung | mypy und import-linter ([ci.yml](https://github.com/normaharley/ModerneSoftwarentwicklungWS26/blob/4a67b445d899c81fc182a36162fed16e9234419d/.github/workflows/ci.yml#L21-L24)) |
+| `test` | pytest, danach Upload von `coverage.xml` | – |
 
-`make check` führt lokal dieselben Prüfungen aus, `make fix` behebt Lint- und Formatfehler.
+`make check` macht lokal dasselbe, `make fix` repariert Lint und Formatierung.
 
 ## Prüfläufe
 
-Alle Angaben aus lokalen Läufen am 2026-12-01: je Branch mit `git archive <sha>` in ein eigenes Verzeichnis außerhalb des Repositories exportiert, dann `uv sync --locked` und `make check` (Python 3.12.7, uv 0.13.9, macOS). Die CI auf GitHub wurde nicht ausgewertet.
+Gemessen am 2026-12-01 mit `uv sync --locked` und `make check`, jeder Branch in einem eigenen Verzeichnis außerhalb des Repositorys (Python 3.12.7, uv 0.13.9, macOS). Die Läufe auf GitHub haben wir nicht ausgewertet.
 
-| | `main` `6bf46b3` | `uebung4` `4a67b44` | `uebung5` `d3547d3` |
+| | `main` | `uebung4` | `uebung5` |
 |---|---|---|---|
-| `uv sync --locked` | erfolgreich | erfolgreich | erfolgreich |
-| Ruff `check` / `format --check` | ohne Befund / 33 Dateien formatiert | ohne Befund / 33 Dateien formatiert | ohne Befund / 7 Dateien formatiert |
-| mypy `strict` | nicht konfiguriert | 28 Quelldateien ohne Fehler | nicht konfiguriert |
-| import-linter | nicht konfiguriert | 4 Verträge eingehalten, 0 verletzt | nicht konfiguriert |
+| Ruff | ohne Befund | ohne Befund | ohne Befund |
+| mypy | nicht eingerichtet | 28 Dateien ohne Fehler | nicht eingerichtet |
+| import-linter | nicht eingerichtet | 4 Verträge eingehalten | nicht eingerichtet |
 | pytest | 220 bestanden | 220 bestanden | 1 bestanden |
-| Coverage | 100 % (202 Statements) | 100 % (202 Statements) | 100 % (2 Statements) |
-| `make check` | Exit-Code 0 | Exit-Code 0 | Exit-Code 0 |
+| Coverage | 100 % | 100 % | 100 %, aber nur zwei Anweisungen |
 
-Tests je Datei (`main` und `uebung4` identisch, gezählt mit `pytest --collect-only`):
+So verteilen sich die Tests auf `main` und `uebung4`:
 
-| Testdatei | Tests | Paket |
-|---|---|---|
-| `tests/shared/test_ids.py` | 22 | `shared` |
-| `tests/shared/test_events.py` | 4 | `shared` |
-| `tests/identity/domain/model/test_value_objects.py` | 139 | `identity` |
-| `tests/stimmabgabe/domain/model/test_value_objects.py` | 20 | `stimmabgabe` |
-| `tests/stimmabgabe/domain/model/test_stimmzettel.py` | 9 | `stimmabgabe` |
-| `tests/stimmabgabe/domain/service/test_stimmabgabe_service.py` | 14 | `stimmabgabe` |
-| `tests/stimmabgabe/domain/service/test_waehler_token_service.py` | 11 | `stimmabgabe` |
-| `tests/test_main.py` | 1 | Wurzel |
-| **Summe** | **220** | shared 26, identity 139, stimmabgabe 54, Wurzel 1 |
+| Testdatei | Tests |
+|---|---|
+| `tests/identity/domain/model/test_value_objects.py` | 139 |
+| `tests/shared/test_ids.py` | 22 |
+| `tests/stimmabgabe/domain/model/test_value_objects.py` | 20 |
+| `tests/stimmabgabe/domain/service/test_stimmabgabe_service.py` | 14 |
+| `tests/stimmabgabe/domain/service/test_waehler_token_service.py` | 11 |
+| `tests/stimmabgabe/domain/model/test_stimmzettel.py` | 9 |
+| `tests/shared/test_events.py` | 4 |
+| `tests/test_main.py` | 1 |
+| **Summe** | **220** |
