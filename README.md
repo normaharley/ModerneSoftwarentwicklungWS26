@@ -2,6 +2,11 @@
 
 ## Schnellstart
 
+Ein einfaches Beispiel im Terminal starten: `uv run python -m modernesoftwarentwicklungws26.demo`.
+Es zeigt einen Test-Einladungscode an und speichert Daten nur bis zum Programmende.
+Das Testpasswort wird bei der Eingabe sichtbar; bitte kein echtes Passwort verwenden.
+Beim Anzeigen des Ergebnisses wird das Ende der Abstimmung für das Beispiel simuliert.
+
 Voraussetzung: [uv](https://docs.astral.sh/uv/) ist installiert.
 
 ```bash
