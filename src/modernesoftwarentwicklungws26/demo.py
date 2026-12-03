@@ -172,7 +172,7 @@ def main() -> None:
                 auswertung.veroeffentliche(abstimmung_id)
                 ergebnis = ergebnisse.finde_nach_abstimmung(abstimmung_id)
                 if ergebnis is not None:
-                    print(f"Ergebnis ({ergebnis.beteiligung} Stimmen):")
+                    print(f"Ergebnis (Beteiligung: {ergebnis.beteiligung}):")
                     for option_id, bezeichnung in ergebnis.optionen:
                         print(f"{bezeichnung}: {ergebnis.stimmenverteilung[option_id]}")
                 print("Das Beispiel ist abgeschlossen.")
