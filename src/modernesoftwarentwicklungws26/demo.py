@@ -1,4 +1,4 @@
-"""startet eine lokale beispielabstimmung im terminal."""
+"""Startet eine Beispielabstimmung im Terminal. Alle Daten liegen nur im Arbeitsspeicher."""
 
 import secrets
 from datetime import UTC, datetime, timedelta
@@ -19,23 +19,46 @@ from modernesoftwarentwicklungws26.auswertung.application.auswertungs_service im
 from modernesoftwarentwicklungws26.auswertung.infrastructure.in_memory import (
     InMemoryErgebnisRepository,
 )
-from modernesoftwarentwicklungws26.identity.application.registrierung import (
-    Einladung,
-    Registrierung,
+from modernesoftwarentwicklungws26.identity.application.einladungscode_service import (
+    EinladungscodeService,
 )
-from modernesoftwarentwicklungws26.identity.application.wahlberechtigung import Wahlberechtigung
+from modernesoftwarentwicklungws26.identity.application.person_service import PersonService
+from modernesoftwarentwicklungws26.identity.application.waehlerverzeichnis_service import (
+    WaehlerverzeichnisService,
+)
+from modernesoftwarentwicklungws26.identity.application.wahlberechtigung_adapter import (
+    WahlberechtigungAdapter,
+)
 from modernesoftwarentwicklungws26.identity.domain.model.value_objects import (
+    Adresse,
     EinladungscodeWert,
     EmailAdresse,
+    Meldeeintrag,
     MeldeId,
 )
-from modernesoftwarentwicklungws26.identity.domain.model.wahlberechtigung import (
-    Waehlerverzeichnis,
+from modernesoftwarentwicklungws26.identity.domain.model.waehlerverzeichnis import (
+    WaehlerverzeichnisErstellt,
 )
-from modernesoftwarentwicklungws26.identity.infrastructure.in_memory import (
-    InMemoryVerzeichnisse,
+from modernesoftwarentwicklungws26.identity.domain.service.registrierungs_service import (
+    RegistrierungsService,
 )
-from modernesoftwarentwicklungws26.shared.events import AbstimmungBeendet, InProcessPublisher
+from modernesoftwarentwicklungws26.identity.infrastructure.fake_melderegister import (
+    FakeMelderegister,
+)
+from modernesoftwarentwicklungws26.identity.infrastructure.in_memory_einladungscode_repository import (  # noqa: E501
+    InMemoryEinladungscodeRepository,
+)
+from modernesoftwarentwicklungws26.identity.infrastructure.in_memory_person_repository import (
+    InMemoryPersonRepository,
+)
+from modernesoftwarentwicklungws26.identity.infrastructure.in_memory_waehlerverzeichnis_repository import (  # noqa: E501
+    InMemoryWaehlerverzeichnisRepository,
+)
+from modernesoftwarentwicklungws26.shared.events import (
+    AbstimmungBeendet,
+    InProcessPublisher,
+    StichtagErreicht,
+)
 from modernesoftwarentwicklungws26.shared.ids import PersonId
 from modernesoftwarentwicklungws26.stimmabgabe.domain.service.stimmabgabe_service import (
     StimmabgabeService,
@@ -43,39 +66,42 @@ from modernesoftwarentwicklungws26.stimmabgabe.domain.service.stimmabgabe_servic
 from modernesoftwarentwicklungws26.stimmabgabe.domain.service.waehler_token_service import (
     WaehlerTokenService,
 )
-from modernesoftwarentwicklungws26.stimmabgabe.infrastructure import (
-    in_memory_stimmzettel_repository,
+from modernesoftwarentwicklungws26.stimmabgabe.infrastructure.in_memory_stimmzettel_repository import (  # noqa: E501
+    InMemoryStimmzettelRepository,
 )
 
 
 def main() -> None:
-    """erstellt eine beispielabstimmung und nimmt eingaben über das terminal entgegen."""
     jetzt = datetime.now(UTC)
+    stichtag = jetzt - timedelta(days=1)
     start = jetzt - timedelta(minutes=1)
     ende = jetzt + timedelta(days=1)
-    stichtag = start - timedelta(days=1)
     publisher = InProcessPublisher()
+
     abstimmungen = InMemoryAbstimmungRepository()
     abstimmung_service = AbstimmungService(abstimmungen, publisher)
-    abstimmung_id = abstimmung_service.erstelle_abstimmung(
-        "soll ein neuer park entstehen?", "beispiel", ["ja", "nein"], stichtag, start, ende
+
+    melde_id = MeldeId("W-000123")
+    melderegister = FakeMelderegister(
+        [Meldeeintrag(melde_id, "Beispielperson", Adresse("Rathausstraße", "1", "26789", "Leer"))]
     )
-    abstimmung_service.pruefe_zeitplan(jetzt)
-    abstimmung = abstimmungen.finde_nach_id(abstimmung_id)
-    assert abstimmung is not None
-    optionen = abstimmung.optionen
-    personen, verzeichnisse = Registrierung(), InMemoryVerzeichnisse()
-    melde_id = MeldeId("beispielperson")
-    code = EinladungscodeWert.neu()
-    personen.einladung_hinterlegen(Einladung(code, melde_id, ende))
-    person_id: PersonId | None = None
-    verzeichnisse.speichern(
-        Waehlerverzeichnis(abstimmung_id, stichtag, jetzt, frozenset({melde_id}))
+    personen = InMemoryPersonRepository()
+    codes = InMemoryEinladungscodeRepository()
+    verzeichnisse = InMemoryWaehlerverzeichnisRepository()
+    registrierung = RegistrierungsService(personen, codes)
+    anmeldung = PersonService(personen)
+    verzeichnis_service = WaehlerverzeichnisService(melderegister, verzeichnisse, publisher)
+    einladungscode_service = EinladungscodeService(melderegister, verzeichnisse, personen, codes)
+    publisher.abonniere(StichtagErreicht, verzeichnis_service.erstelle_verzeichnis)
+    publisher.abonniere(
+        WaehlerverzeichnisErstellt,
+        lambda event: einladungscode_service.generiere_codes_fuer_neue(event, ende),
     )
+
     stimmen = StimmabgabeService(
-        in_memory_stimmzettel_repository.InMemoryStimmzettelRepository(),
+        InMemoryStimmzettelRepository(),
         WaehlerTokenService(secrets.token_bytes(32)),
-        Wahlberechtigung(personen, verzeichnisse),
+        WahlberechtigungAdapter(personen, verzeichnisse),
         AbstimmungsInfoAdapter(abstimmungen),
     )
     ergebnisse = InMemoryErgebnisRepository()
@@ -84,74 +110,85 @@ def main() -> None:
     publisher.abonniere(
         AbstimmungBeendet, lambda event: auswertung.werte_aus(event, event.zeitpunkt)
     )
-    print("beispiel: alle daten gehen beim beenden verloren.")
-    print(f"test-einladungscode: {code.wert} (einmal verwendbar)")
-    print("bitte nur ein testpasswort verwenden; die eingabe ist sichtbar.")
+
+    abstimmung_id = abstimmung_service.erstelle_abstimmung(
+        "Soll ein neuer Park entstehen?", "Beispiel", ["Ja", "Nein"], stichtag, start, ende
+    )
+    abstimmung_service.pruefe_zeitplan(jetzt)
+    abstimmung = abstimmungen.finde_nach_id(abstimmung_id)
+    assert abstimmung is not None
+    (einladung,) = codes.finde_nach_melde_id(melde_id)
+
+    print("Beispiel: Alle Daten gehen beim Beenden verloren.")
+    print(f"Einladungscode aus dem Brief: {einladung.code.wert} (einmal verwendbar)")
+    print("Bitte nur ein Testpasswort verwenden, die Eingabe ist sichtbar.")
+    person_id: PersonId | None = None
     while True:
-        print("\n1: registrieren  2: anmelden  3: verifizieren  4: abstimmung anzeigen")
-        print("5: stimme abgeben  6: stimme ändern  7: abmelden")
-        print("8: abstimmung beenden und ergebnis anzeigen  9: programm beenden")
+        print("\n1: Registrieren  2: Anmelden  3: Verifizieren  4: Abstimmung anzeigen")
+        print("5: Stimme abgeben  6: Stimme ändern  7: Abmelden")
+        print("8: Abstimmung beenden und Ergebnis anzeigen  9: Programm beenden")
         try:
             auswahl = input("> ").strip()
             if auswahl == "1":
-                name = input("name: ")
-                email = EmailAdresse(input("e-mail: "))
-                passwort = input("testpasswort: ")
-                personen.registrieren(name, email, passwort)
-                print("konto erstellt. bitte anmelden und anschließend verifizieren.")
+                name = input("Name: ")
+                email = EmailAdresse(input("E-Mail: "))
+                passwort = input("Testpasswort: ")
+                adresse = Adresse(
+                    input("Straße: "), input("Hausnummer: "), input("PLZ: "), input("Ort: ")
+                )
+                registrierung.registriere(name, email, passwort, adresse)
+                print("Konto erstellt. Bitte anmelden und anschließend verifizieren.")
             elif auswahl == "2":
-                email = EmailAdresse(input("e-mail: "))
-                passwort = input("testpasswort: ")
-                person_id = personen.anmelden(email, passwort)
-                print("angemeldet." if person_id else "anmeldung fehlgeschlagen.")
+                email = EmailAdresse(input("E-Mail: "))
+                person_id = anmeldung.melde_an(email, input("Testpasswort: "))
+                print("Angemeldet.")
             elif auswahl == "3":
                 if person_id is None:
-                    print("bitte zuerst anmelden.")
+                    print("Bitte zuerst anmelden.")
                     continue
-                eingegebener_code = EinladungscodeWert(input("einladungscode: ").strip())
-                personen.verifizieren(person_id, eingegebener_code, datetime.now(UTC))
-                print("konto verifiziert.")
+                code_wert = EinladungscodeWert(input("Einladungscode: ").strip())
+                registrierung.verifiziere(person_id, code_wert, datetime.now(UTC))
+                print("Konto verifiziert.")
             elif auswahl == "4":
                 print(abstimmung.titel)
-                for nummer, option in enumerate(optionen, 1):
+                for nummer, option in enumerate(abstimmung.optionen, 1):
                     print(f"{nummer}: {option.bezeichnung}")
             elif auswahl in ("5", "6"):
                 if person_id is None:
-                    print("bitte zuerst anmelden.")
+                    print("Bitte zuerst anmelden.")
                     continue
-                antwort = input("1: ja, 2: nein > ").strip()
+                antwort = input("1: Ja, 2: Nein > ").strip()
                 if antwort not in ("1", "2"):
-                    print("bitte 1 oder 2 eingeben.")
+                    print("Bitte 1 oder 2 eingeben.")
                     continue
-                option_id = optionen[int(antwort) - 1].id
+                option_id = abstimmung.optionen[int(antwort) - 1].id
                 if auswahl == "5":
-                    stimmen.stimme_abgeben(person_id, abstimmung.id, option_id, datetime.now(UTC))
-                    print("deine stimme wurde gespeichert.")
+                    stimmen.stimme_abgeben(person_id, abstimmung_id, option_id, datetime.now(UTC))
+                    print("Deine Stimme wurde gespeichert.")
                 else:
-                    stimmen.stimme_aendern(person_id, abstimmung.id, option_id, datetime.now(UTC))
-                    print("deine stimme wurde geändert.")
+                    stimmen.stimme_aendern(person_id, abstimmung_id, option_id, datetime.now(UTC))
+                    print("Deine Stimme wurde geändert.")
             elif auswahl == "7":
                 person_id = None
-                print("abgemeldet.")
+                print("Abgemeldet.")
             elif auswahl == "8":
-                # für die vorführung wird der zeitpunkt des abstimmungsendes simuliert.
                 abstimmung_service.pruefe_zeitplan(ende)
-                freigabe.veroeffentlichen(abstimmung.id)
-                ergebnis = freigabe.anzeigen(abstimmung.id)
+                freigabe.veroeffentlichen(abstimmung_id)
+                ergebnis = freigabe.anzeigen(abstimmung_id)
                 if ergebnis is not None:
-                    print("ergebnis:")
-                    for _, name, anzahl in ergebnis.stimmen:
-                        print(f"{name}: {anzahl}")
-                print("das beispiel ist abgeschlossen.")
+                    print("Ergebnis:")
+                    for _, bezeichnung, anzahl in ergebnis.stimmen:
+                        print(f"{bezeichnung}: {anzahl}")
+                print("Das Beispiel ist abgeschlossen.")
                 break
             elif auswahl == "9":
                 break
             else:
-                print("bitte eine zahl von 1 bis 9 eingeben.")
+                print("Bitte eine Zahl von 1 bis 9 eingeben.")
         except ValueError as fehler:
-            print(f"nicht möglich: {fehler}")
+            print(f"Nicht möglich: {fehler}")
         except EOFError:
-            print("\neingabe beendet.")
+            print("\nEingabe beendet.")
             break
 
 
