@@ -4,10 +4,16 @@ Alle Value Objects sind unveränderlich und validieren sich beim Erzeugen selbst
 Ungültige Eingaben führen zu einem ``ValueError``.
 """
 
+import hashlib
+import hmac
 import re
 import secrets
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
+from datetime import datetime
+from enum import Enum, auto
 from typing import Self
+
+from modernesoftwarentwicklungws26.shared.ids import EntitaetsId
 
 # Nur ASCII-Zeichenklassen, kein re.IGNORECASE: Mit IGNORECASE würde [a-z] auch das
 # Kelvin-Zeichen (U+212A) akzeptieren, das .lower() anschließend zu "k" macht.
@@ -22,6 +28,8 @@ _PLZ = re.compile(r"[0-9]{5}")
 _EINLADUNGSCODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 _EINLADUNGSCODE_LAENGE = 12
 _EINLADUNGSCODE = re.compile(f"[{_EINLADUNGSCODE_ALPHABET}]{{{_EINLADUNGSCODE_LAENGE}}}")
+_PASSWORT_HASH = re.compile(r"pbkdf2_sha256\$[1-9][0-9]*\$[0-9a-f]{32}\$[0-9a-f]{64}")
+_PBKDF2_ITERATIONEN = 600_000
 
 
 def _pruefe(muster: re.Pattern[str], wert: str, bezeichnung: str) -> None:
@@ -31,6 +39,12 @@ def _pruefe(muster: re.Pattern[str], wert: str, bezeichnung: str) -> None:
     """
     if not muster.fullmatch(wert):
         raise ValueError(f"{bezeichnung} ist ungültig: {wert!r}")
+
+
+def _mit_zeitzone(zeitpunkt: datetime) -> datetime:
+    if zeitpunkt.tzinfo is None:
+        raise ValueError("Der Zeitpunkt braucht eine Zeitzone, z. B. datetime.now(UTC)")
+    return zeitpunkt
 
 
 @dataclass(frozen=True)
@@ -93,3 +107,53 @@ class MeldeId:
 
     def __post_init__(self) -> None:
         _pruefe(_NICHT_LEER, self.wert, "MeldeId")
+
+
+@dataclass(frozen=True)
+class PasswortHash:
+    """Gesalzener PBKDF2-SHA256-Hash, gespeichert als ``pbkdf2_sha256$iterationen$salt$hash``."""
+
+    wert: str = field(repr=False)
+
+    def __post_init__(self) -> None:
+        if not _PASSWORT_HASH.fullmatch(self.wert):
+            raise ValueError("Der Passwort-Hash hat ein ungültiges Format")
+
+    @classmethod
+    def aus_klartext(cls, klartext: str) -> Self:
+        if not klartext:
+            raise ValueError("Das Passwort darf nicht leer sein")
+        salt = secrets.token_bytes(16)
+        hash_wert = _pbkdf2(klartext, salt, _PBKDF2_ITERATIONEN)
+        return cls(f"pbkdf2_sha256${_PBKDF2_ITERATIONEN}${salt.hex()}${hash_wert.hex()}")
+
+    def passt_zu(self, klartext: str) -> bool:
+        _, iterationen, salt, erwartet = self.wert.split("$")
+        berechnet = _pbkdf2(klartext, bytes.fromhex(salt), int(iterationen))
+        return hmac.compare_digest(berechnet, bytes.fromhex(erwartet))
+
+
+@dataclass(frozen=True)
+class Meldeeintrag:
+    """Eintrag des externen Melderegisters, kommt nur über die ACL ``Melderegister`` herein."""
+
+    melde_id: MeldeId
+    name: str
+    adresse: Adresse
+
+
+def _pbkdf2(klartext: str, salt: bytes, iterationen: int) -> bytes:
+    return hashlib.pbkdf2_hmac("sha256", klartext.encode(), salt, iterationen)
+
+
+class EinladungscodeId(EntitaetsId):
+    """ID eines Einladungscodes. Bleibt in ``identity`` (Übung 4, A8)."""
+
+
+class WaehlerverzeichnisId(EntitaetsId):
+    """ID eines Wählerverzeichnisses. Bleibt in ``identity`` (Übung 4, A8)."""
+
+
+class Rolle(Enum):
+    BUERGER = auto()
+    ADMIN = auto()

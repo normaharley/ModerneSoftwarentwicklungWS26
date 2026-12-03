@@ -252,7 +252,7 @@ Implementieren Sie die Domänenlogik, die Ihre Tests erfüllt. Nutzen Sie das LL
 
 - [x] **Code-Generierung:** Lassen Sie das LLM eine erste Implementierung generieren, die Ihre Tests besteht
 - [x] **Iterative Verbesserung:** Bitten Sie das LLM, fortgeschrittene Java-Techniken einzusetzen (Streams, Generics, Lambdas, Optional, Record-Types). Lassen Sie verschiedene Implementierungsvarianten vorschlagen. Fordern Sie Erklärungen für verwendete Patterns
-- [ ] **Kritische Qualitätsprüfung:** Verstehen Sie den generierten Code vollständig? Entspricht er den DDD-Prinzipien? Ist er wartbar und lesbar? Erfüllt er alle Tests?
+- [x] **Kritische Qualitätsprüfung:** Verstehen Sie den generierten Code vollständig? Entspricht er den DDD-Prinzipien? Ist er wartbar und lesbar? Erfüllt er alle Tests?
 - [x] **Code-Review mit LLM:** Lassen Sie das LLM Ihren finalen Code reviewen und nach möglichen Bugs oder Verbesserungen suchen
 
 **Ziel/Output:** Funktionierende, getestete Implementierung Ihrer Domänenlogik. Dokumentation (ca. 10-12 Sätze): Beschreiben Sie den Pair-Programming-Prozess mit dem LLM. Welche Vorschläge waren hilfreich? Wo mussten Sie korrigieren? Welche Java-Techniken hat das LLM gut/schlecht eingesetzt?
@@ -301,6 +301,46 @@ Nach Aufgabe 4 wurde Übung 3 überarbeitet (siehe Aufgabe 1, zweiter Durchlauf)
 
 Das Test-Double unterscheidet bewusst nicht, *warum* eine Person gesperrt ist (nicht verifiziert oder nicht im Wählerverzeichnis). Die Stimmabgabe erfährt das auch im echten System nie, sie bekommt über die ACL nur ja oder nein. Das `Waehlerverzeichnis` und den `WahlberechtigungAdapter`, der `Person` und `Waehlerverzeichnis` kombiniert, bauen wir erst mit `identity` (Schritt 5 der Reihenfolge aus Aufgabe 1). `stimmabgabe` importiert weiterhin nichts aus `identity` und sieht damit nie eine `MeldeId`.
 
+#### Weitere Contexts: abstimmung, identity, auswertung (Schritte 4–7)
+
+Ein erster Stand dieser Schritte (`3786b19`) bestand alle Prüfungen, wich aber an mehreren Stellen von Übung 3 und von den Entscheidungen aus Aufgabe 1 ab. Wir haben ihn geprüft und test-first neu aufgebaut.
+
+- **Werkzeug:** Claude (Opus 5.5) in Claude Code, VS Code.
+- **Kritische Qualitätsprüfung:** Das LLM hat `3786b19` gegen [Uebung3.md](Uebung3.md) (Kap. 4–6) und diese Datei geprüft, alle Prüfungen auf einer Kopie laufen lassen und jeden Verdacht mit einem kleinen Skript nachgewiesen, statt ihn nur zu behaupten.
+- **Umsetzung:** Danach hat es die Zyklen 9–18 als Pair-Programming-Partner umgesetzt, jeweils erst die Tests, dann den Code. Den Plan und die Abweichungen A18–A24 haben wir vorher freigegeben.
+
+| # | Befund in `3786b19` | Vorgabe | Jetzt |
+|---|---|---|---|
+| Q1 | `Abstimmung.beenden()` erzeugt kein Event, `AbstimmungBeendet` entsteht in einer Funktion der Anwendungsschicht | V2 und der Code-Auszug in Aufgabe 1 | `beenden()` erzeugt das Event, der Service holt es nach dem Speichern ab und veröffentlicht es |
+| Q2 | Ob der Stichtag gemeldet ist, merkt sich der Service im Arbeitsspeicher; eine neue Instanz meldet ihn erneut (nachgeprüft) | V8 | `Abstimmung.stichtag_melden(jetzt)` mit `stichtag_gemeldet` |
+| Q3 | `StichtagErreicht` fehlt, stattdessen eine Rückruffunktion | Übung 3, Kap. 3 und 5; Event-Katalog | Integration-Event in `shared/events`, zugestellt über den `InProcessPublisher` (V3, A18) |
+| Q4 | Repository-Interfaces und `StimmenAbfrage` liegen in `application` | Übung 3, Kap. 5: Ports gehören zur Domänenschicht | `domain/repository` in jedem Context; Vertrag 4 prüft jetzt auch `abstimmung.domain` und `auswertung.domain` |
+| Q5 | Eigene Namen (`Zeitplan.pruefen`, `VerzeichnisService`, `Wahlberechtigung`, `Registrierung`) | V1 | Namen aus Übung 3, Kap. 5 und 6 |
+| Q6 | Kein `Person`, kein `Einladungscode`, kein `EinladungscodeService`; `Registrierung` hält Konten und Codes in eigenen Dictionaries | Übung 3, Kap. 4–6; Schritt 5 der Reihenfolge | Aggregates, Services und Repositories wie in Übung 3 |
+| Q7 | `Abstimmung` ist eine offene `dataclass`, `status` und `optionen` lassen sich von außen setzen (nachgeprüft) | Übung 3, Kap. 4: Die Root schützt die Invarianten | private Felder, nur lesende Properties |
+| Q8 | Ein Zeitpunkt ohne Zeitzone löst über den echten Adapter `TypeError` statt `ValueError` aus (nachgeprüft) | R2, A16 | jede Methode mit `jetzt` prüft die Zeitzone |
+| Q9 | Coverage 93 %, zentrale Regeln ohne Test, etwa „höchstens ein Konto pro `MeldeId`“ | Übung 3, Kap. 6, Punkt 3 | jede Invariante hat einen Test; die CI verlangt 100 % |
+| Q10 | `repr` eines Kontos zeigt Salt und Passwort-Hash | wie beim `WaehlerTokenService` | `PasswortHash` mit `repr=False` |
+
+| # | Rot | Grün | Stand |
+|---|---|---|---|
+| 9 | 6 Tests für `StichtagErreicht`, `AbstimmungBeendet` und den Publisher ([test_events.py](../tests/shared/test_events.py)) scheitern beim Import | [shared/events.py](../src/modernesoftwarentwicklungws26/shared/events.py): `StichtagErreicht`, `Publisher`, `InProcessPublisher` (A18) | 233/233 grün |
+| 10 | 37 Tests für den Aggregate `Abstimmung` ([test_abstimmung.py](../tests/abstimmung/domain/model/test_abstimmung.py)): jede Invariante aus Übung 3, Kap. 4, dazu V2, V8 und R2 | [Abstimmung](../src/modernesoftwarentwicklungws26/abstimmung/domain/model/abstimmung.py) mit `stichtag_melden`, `AbstimmungGestartet` und `AbstimmungBeendet` | grün zusammen mit Zyklus 11 |
+| 11 | 12 Tests für [AbstimmungService](../tests/abstimmung/application/test_abstimmung_service.py) und [AbstimmungsInfoAdapter](../tests/abstimmung/application/test_abstimmungs_info_adapter.py) scheitern beim Import | `AbstimmungRepository`, `AbstimmungService` mit `pruefe_zeitplan`, `AbstimmungsInfoAdapter` (A24); ersetzt die Module und 4 Tests aus `3786b19` | 278/278 grün |
+| 12 | 11 Tests für `PasswortHash`, `EinladungscodeId` und `WaehlerverzeichnisId` ([test_value_objects.py](../tests/identity/domain/model/test_value_objects.py)) | [value_objects.py](../src/modernesoftwarentwicklungws26/identity/domain/model/value_objects.py) (A23) | 289/289 grün |
+| 13 | 25 Tests für die Aggregates, darunter der „Erste Test“ aus Übung 3, Kap. 6 wörtlich ([test_person.py](../tests/identity/domain/model/test_person.py)) | `Person` mit `PersonVerifiziert` (A19), `Einladungscode`, `Waehlerverzeichnis` mit `WaehlerverzeichnisErstellt` | 314/314 grün |
+| 14 | 10 Tests für [RegistrierungsService](../tests/identity/domain/service/test_registrierungs_service.py) und [PersonService](../tests/identity/application/test_person_service.py), darunter „höchstens ein Konto pro `MeldeId`“ | beide Services, `PersonRepository`, `EinladungscodeRepository` | 324/324 grün |
+| 15 | 9 Tests für [WaehlerverzeichnisService](../tests/identity/application/test_waehlerverzeichnis_service.py) und [EinladungscodeService](../tests/identity/application/test_einladungscode_service.py) | beide Policies, `Melderegister` mit `Meldeeintrag`, `FakeMelderegister` | 333/333 grün |
+| 16 | 6 Tests für den [WahlberechtigungAdapter](../tests/identity/application/test_wahlberechtigung_adapter.py), darunter der Wegzug | Adapter wie im Code aus Übung 3, Kap. 6; die Demo nutzt jetzt die neue Benutzerverwaltung und ersetzt `Registrierung` | 339/339 grün |
+| 17 | 6 Tests für [AuswertungsService](../tests/auswertung/application/test_auswertungs_service.py) und `Ergebnis` scheitern beim Import | `Ergebnis` (A21), `ErgebnisRepository`, `StimmenAbfrage`, `AuswertungsService` mit `werte_aus` und `veroeffentliche` | 345/345 grün |
+| 18 | kein Rot im eigentlichen Sinn: 3 Tests verbinden bereits getestete Teile ([test_durchstich.py](../tests/integration/test_durchstich.py)) | Verdrahtung über den `InProcessPublisher`, Schritt 7 der Reihenfolge | 348/348 grün, 100 % Coverage |
+
+Bis Zyklus 17 lag die Gesamt-Coverage unter 100 %, weil Code aus `3786b19` im Projekt blieb, bis sein Ersatz fertig war. Die neuen Module waren nach jedem Zyklus vollständig abgedeckt. In Zyklus 18 schlug trotzdem ein Test fehl: Wir hatten erwartet, dass Ben beim zweiten Stichtag keinen neuen Code bekommt. Sein erster Code war aber nach 30 Tagen abgelaufen, und genau dann soll er einen neuen bekommen. Falsch war also der Test, nicht der Code.
+
+**Restrisiko:** Die Events werden nach dem Speichern synchron zugestellt. Scheitert ein Empfänger, ist das Event verloren, und ein weiterer Lauf von `pruefe_zeitplan` meldet es nicht erneut. Die Empfänger vertragen eine doppelte Zustellung (höchstens ein Wählerverzeichnis und ein Ergebnis pro Abstimmung), eine Outbox in der späteren Datenbank kann das Event also gefahrlos wiederholen. `3786b19` hielt fehlgeschlagene Events zur Wiederholung fest, aber nur im Arbeitsspeicher und damit nicht über einen Neustart hinaus.
+
+**Weiter offen:** die Rollenprüfung ADMIN beim Erstellen einer Abstimmung (Context Map, Übung 3, Kap. 3), wer Admins anlegen darf, die Gültigkeitsdauer eines Einladungscodes (Hotspot aus Übung 3; Demo und Durchstich-Test übergeben sie als Parameter) sowie R1, R4 und S7.
+
 #### Abweichungen von der Vorgabe
 
 | # | Vorgabe (Prompt/Aufgabe 2) | Umsetzung | Begründung |
@@ -322,6 +362,13 @@ Das Test-Double unterscheidet bewusst nicht, *warum* eine Person gesperrt ist (n
 | A9 | ID-Klassen einzeln mit `neu()` als `@staticmethod` (Übung 3, Kap. 6) | gemeinsame Basisklasse `EntitaetsId` mit `@classmethod neu() -> Self` | Alle IDs sind exakt gleich aufgebaut, hier lohnt die Vererbung (anders als bei V-B). Neu dazu: `TypeError`, wenn `wert` keine UUID ist (wie A4). |
 | A10 | Übung 3, Kap. 6: `Adresse` prüft die PLZ mit `\d{5}` | `[0-9]{5}` | `\d` akzeptiert Unicode-Ziffern (Befund aus Aufgabe 2); der Code-Auszug in Übung 3 ist damit überholt |
 | A17 | Übung 3, Kap. 6: `MeldeId` prüft `if not self.wert.strip()` | `_pruefe(_NICHT_LEER, self.wert, "MeldeId")` wie bei `Adresse` | Für Strings gleiches Verhalten, auch ` ` gilt in beiden Fällen als leer. Ein Nicht-`str` löst wie überall `TypeError` aus (A4) statt `AttributeError` aus `.strip()`. |
+| A18 | Übung 3, Kap. 3: `shared/events` enthält die Event-Klassen; A15: Publisher erst, wenn es einen Empfänger gibt | `Publisher` (Protocol) und `InProcessPublisher` liegen ebenfalls in `shared/events` | `StichtagErreicht`, `WaehlerverzeichnisErstellt` und `AbstimmungBeendet` haben jetzt Empfänger, also braucht es den Publisher aus V3. Er enthält keine Fachlogik und wird von `abstimmung` und `identity` genutzt, deshalb liegt er neben den Events. Ein Event ohne Abonnenten wird verworfen. |
+| A19 | Übung 3, Kap. 6: `Person.verifizieren(meldeId)` | `verifizieren(melde_id, jetzt)` | `PersonVerifiziert` trägt laut Event-Katalog einen `zeitpunkt`. Die Zeit wird hereingereicht wie bei A16. |
+| A20 | Übung 3, Kap. 5: `erstelleAbstimmung(titel, beschreibung, optionen, stichtag, zeitraum)` | `erstelle_abstimmung(titel, beschreibung, optionen, stichtag, startzeit, endzeit)`, `optionen` sind die Bezeichnungen | Der Zeitraum besteht aus zwei Attributen der `Abstimmung`, ein eigenes Value Object dafür kennt Übung 3 nicht. Die `OptionId`s erzeugt die Root, weil nur sie ihre Entities anlegt. |
+| A21 | Übung 3, Kap. 4: `Ergebnis` mit `abstimmungId`, `stimmenverteilung`, `beteiligung`, `ermitteltAm`, danach nicht mehr geändert | zusätzlich `titel`, `optionen` und `veroeffentlicht` | Titel und Optionen trägt `AbstimmungBeendet` genau dafür (Übung 3, Kap. 5), sonst könnte die Ergebnisansicht keine Bezeichnungen zeigen. `veroeffentliche` setzt nur das Flag, die Zahlen ändern sich nie. |
+| A22 | Übung 3, Kap. 5; Event-Katalog aus Aufgabe 1 | weggelassen: `AbstimmungRepository.finde_aktive`, `EinladungscodeRepository.finde_nach_id`, `PersonService.lege_admin_an` und die Events `ErgebnisErmittelt`, `EinladungscodeGeneriert`/`CodesGeneriert`, `PersonRegistriert`, `AbstimmungErstellt` | Regel aus A15: kein Aufrufer, kein Empfänger. `ErgebnisErmittelt` hätte zudem keine Root, die es erzeugt, weil `Ergebnis` ein Read Model ist. Die Codes verschickt ein externer Druckdienstleister, der noch nicht angebunden ist. `Person.als_admin_anlegen` gibt es, weil der „Erste Test“ aus Übung 3 sie verlangt. |
+| A23 | Übung 3, Kap. 4: `PasswortHash` „enthält nur den Hash“, Verfahren offen | PBKDF2-HMAC-SHA256 mit 600 000 Iterationen und 16 Byte Salt, gespeichert als `pbkdf2_sha256$iterationen$salt$hash`; ein leeres Passwort wird abgelehnt | `identity` ist eine Generic Subdomain (Übung 3, Kap. 3), also ein bewährtes Verfahren aus der Standardbibliothek. 600 000 Iterationen empfiehlt OWASP für PBKDF2-SHA256. Verglichen wird mit `hmac.compare_digest`, und der Hash erscheint nicht im `repr`. |
+| A24 | Übung 3, Kap. 5: `AbstimmungsInfo` „wird erfüllt von Abstimmungsverwaltung“, ohne Klassennamen | `AbstimmungsInfoAdapter` in `abstimmung/application` | gleiches Muster wie beim `WahlberechtigungAdapter`; der Name unterscheidet die Klasse vom gleichnamigen Port in `stimmabgabe` |
 
 #### Implementierungsvarianten
 
@@ -368,10 +415,25 @@ Nach jedem Schritt ist `make check` grün: 208 Tests, 100 % Coverage, Ruff ohne 
 
 ## 5. Modularität und Testbarkeit via CI/CD sicherstellen
 
-- [ ] **(a)** Überprüfen Sie, ob Ihr Code modular aufgebaut ist und sich gut testen lässt. Trennen Sie die verschiedenen Bounded Contexts und sorgen Sie dafür, dass Abhängigkeiten klar definiert sind.
-- [ ] **(b)** Setzen Sie sich nun mit dem zweiten Übungsblatt zum Thema CI/CD erneut auseinander und dokumentieren Sie Ihr Vorgehen: Wie werden die zuvor implementierten Tests in der CI-Pipeline automatisch ausgeführt?
+- [x] **(a)** Überprüfen Sie, ob Ihr Code modular aufgebaut ist und sich gut testen lässt. Trennen Sie die verschiedenen Bounded Contexts und sorgen Sie dafür, dass Abhängigkeiten klar definiert sind.
+- [x] **(b)** Setzen Sie sich nun mit dem zweiten Übungsblatt zum Thema CI/CD erneut auseinander und dokumentieren Sie Ihr Vorgehen: Wie werden die zuvor implementierten Tests in der CI-Pipeline automatisch ausgeführt?
 
 **Ziel/Output:** Eine modulare Architektur, die den Prinzipien von DDD entspricht, und eine funktionierende CI-Pipeline. Eine kurze Erklärung (8-10 Sätze), wie Sie Modularität und Testbarkeit in Ihrem Code umgesetzt haben und wie Sie Ihre CI-Pipeline (inkl. Tests) aufgesetzt haben.
+
+### Bearbeitung
+
+**LLM-Einsatz:** Claude (Opus 5.5) in Claude Code hat den Import-Graphen gegen die Regeln aus Übung 3 (Kap. 3, 5, 6) geprüft, die Regeln als Verträge formuliert und mit absichtlich eingebauten Verstößen getestet.
+
+**(a) Modularität und Testbarkeit:** Jeder Bounded Context ist ein eigenes Package mit den Schichten `domain`, `application` und `infrastructure`; `stimmabgabe` braucht keine `application`, weil seine Services Domain Services sind. Gemeinsam genutzt werden nur die IDs, die Events und der Publisher in `shared`. Alles, was ein Context von außen braucht, steht als `Protocol` in seiner eigenen Domäne und wird per Konstruktor übergeben, deshalb lässt sich der Core `stimmabgabe` mit Test-Doubles und einem In-Memory-Repository vollständig testen. Der Code hielt die Regeln aus Übung 3 schon ein, aber nichts erzwang sie: Ein `import MeldeId` in `stimmabgabe` wäre durch jede Prüfung gekommen. Deshalb prüfen jetzt zwei Werkzeuge:
+
+| Werkzeug | prüft |
+|---|---|
+| [import-linter](https://import-linter.readthedocs.io/), 4 Verträge in der [pyproject.toml](../pyproject.toml) | Contexts importieren einander nicht · `shared` kennt keinen Context · die Domäne kennt weder `application` noch `infrastructure` · Aggregates kennen weder Repositories noch Services |
+| `mypy --strict` | jede Implementierung, auch jedes Test-Double, passt zu ihrem `Protocol` (Python prüft das zur Laufzeit nie) |
+
+Die Verträge sind bewusst strenger als die Context Map, weil ein Adapter in `identity` das `Protocol` aus `stimmabgabe` dank struktureller Typisierung nicht importieren muss. Seit Aufgabe 3 (Zyklen 9–18) gelten alle vier Verträge auch für `abstimmung` und `auswertung`. Fünf absichtlich eingebaute Verstöße, darunter der `MeldeId`-Import und ein Test-Double mit veralteter Signatur, haben die Prüfung jeweils scheitern lassen.
+
+**(b) CI-Pipeline:** Die Pipeline ([ci.yml](../.github/workflows/ci.yml)) läuft auf GitHub Actions bei jedem Push und jedem Pull Request auf `main` und installiert mit `uv sync --locked` genau die Versionen aus `uv.lock`. Der Job `lint` führt Ruff, mypy und import-linter aus, danach führt der Job `test` pytest mit Coverage aus und lädt `coverage.xml` als Artefakt hoch. Seit der Überarbeitung in Aufgabe 3 bricht er ab, wenn die Coverage unter 100 % fällt (`--cov-fail-under=100`), damit ein Rückgang wie in `3786b19` nicht unbemerkt bleibt. Weil pytest über `testpaths` alle Tests unter `tests/` selbst findet, laufen die TDD-Tests aus den Aufgaben 2–4 und jeder neue Test ohne Änderung an der Pipeline mit, und ein Fehler macht den Pull Request rot. Gegenüber Übung 2 entfallen die Django-Schritte (`manage.py check`, Migrationen), weil das Django-Setup zurückgenommen wurde (6437af2); `make check` führt lokal dieselben Prüfungen aus wie die CI.
 
 ---
 
@@ -379,14 +441,28 @@ Nach jedem Schritt ist `make check` grün: 208 Tests, 100 % Coverage, Ruff ohne 
 
 Reflektieren Sie über Ihre Erfahrungen:
 
-- [ ] Wie hat sich TDD auf Ihre Entwicklung ausgewirkt?
-- [ ] Welche Vorteile und Herausforderungen ergaben sich durch DDD?
-- [ ] Wie hat der Einsatz von LLMs Ihren Entwicklungsprozess verändert?
-- [ ] Was sind Grenzen und Risiken beim LLM-Einsatz in der Softwareentwicklung?
-- [ ] Wie stellen Sie sicher, dass Sie den Code verstehen und nicht nur „Copy-Paste“ betreiben?
-- [ ] Welche Aufgaben eignen sich besonders gut/schlecht für LLM-Unterstützung?
+- [x] Wie hat sich TDD auf Ihre Entwicklung ausgewirkt?
+- [x] Welche Vorteile und Herausforderungen ergaben sich durch DDD?
+- [x] Wie hat der Einsatz von LLMs Ihren Entwicklungsprozess verändert?
+- [x] Was sind Grenzen und Risiken beim LLM-Einsatz in der Softwareentwicklung?
+- [x] Wie stellen Sie sicher, dass Sie den Code verstehen und nicht nur „Copy-Paste“ betreiben?
+- [x] Welche Aufgaben eignen sich besonders gut/schlecht für LLM-Unterstützung?
 
 **Ziel/Output:** Ein besseres Verständnis der Herangehensweise sowie eine Reflexion zu DDD, TDD und LLM-gestützter Entwicklung. Kritische Bewertung der Chancen und Risiken (ca. 10-15 Sätze).
+
+### Bearbeitung
+
+**TDD:** Weil jeder Zyklus mit einem roten Test begann, mussten wir Fragen vor dem Code klären, etwa ob eine PLZ als `int` einen `TypeError` oder einen `ValueError` auslöst (A4). Ausgezahlt hat sich die Suite bei der Überarbeitung von Übung 3: Die neue Prüfung gegen das Wählerverzeichnis bestand aus einem angepassten Test-Double und einer geänderten Signatur, danach waren wieder alle 220 Tests grün (Zyklus 8). Schwierig war, „rot aus dem richtigen Grund“ zu erkennen: In Zyklus 4 scheiterten die Tests zuerst an gleichnamigen Testmodulen statt am fehlenden Code (A12).
+
+**DDD:** Die Bounded Contexts machen das Wahlgeheimnis zu einer Frage der Struktur: Der `Stimmzettel` trägt keine `PersonId`, und import-linter verhindert, dass `stimmabgabe` je eine `MeldeId` sieht. Dafür verlangt DDD viele Entscheidungen im Voraus, etwa was in den Shared Kernel gehört (A8), und Modell und Code laufen auseinander, wie die Abweichungen A1–A17 zeigen.
+
+**LLM im Prozess:** Das LLM hat vor allem die Breite erhöht: Es fand Widersprüche zwischen unseren Kapiteln und Testfälle wie das Kelvin-Zeichen oder `\n` hinter `$`, an die wir selbst nicht gedacht hätten. Unsere Arbeit hat sich dadurch vom Schreiben zum Prüfen und Entscheiden verschoben.
+
+**Grenzen und Risiken:** Die Regexes des LLM waren nur unter Bedingungen korrekt, die es selbst nicht nannte (Validierung vor `.lower()`, `[0-9]` statt `\d`); ungeprüft übernommen wären sie still falsch gewesen. Außerdem greift das LLM zu allgemeinen Mustern, die hier fachlich schaden: Event-Metadaten mit `ausgeloest_von` (V4) hätten das Wahlgeheimnis aufgehoben, und ein generierter Test legte eine Anforderung fest, obwohl der Prompt genau das verbot. Beim `WaehlerToken` konnte das LLM die Restlücke benennen (Geheimnis plus alle `PersonId`s), ob wir sie in Kauf nehmen, mussten wir aber selbst entscheiden.
+
+**Verstehen statt Copy-Paste:** Jede übernommene Aussage haben wir unabhängig nachgeprüft, etwa die Einladungscode-Regex per Skript über alle Unicode-Zeichen oder das Token mit einem selbst berechneten HMAC als Known-Answer-Test. Vorschläge haben wir nur mit eigener Begründung übernommen oder abgelehnt (V-B, V4, V5), und `mypy --strict` und import-linter prüfen die Regeln unabhängig davon, ob ein Mensch oder das LLM den Code geschrieben hat.
+
+**Eignung:** Gut geeignet sind Aufgaben mit klarem Prüfkriterium: Testfälle und Randfälle sammeln, Widersprüche in Dokumenten finden, Varianten vorschlagen und Code nach festen Kriterien reviewen. Schlecht geeignet sind fachliche und sicherheitskritische Entscheidungen, etwa ob Zwischenergebnisse sichtbar sein dürfen (R1), weil das nötige Wissen über die Domäne nicht im Prompt steht. Insgesamt war das LLM ein guter Sparringspartner, aber nur zusammen mit Tests und Werkzeugen, die seine Fehler sichtbar machen.
 
 ---
 
