@@ -3,13 +3,13 @@
 import secrets
 from datetime import UTC, datetime, timedelta
 
-from modernesoftwarentwicklungws26.abstimmung.application.abschluss import abstimmung_beenden
-from modernesoftwarentwicklungws26.abstimmung.application.abstimmungs_info import AbstimmungsInfo
-from modernesoftwarentwicklungws26.abstimmung.domain.model.abstimmung import (
-    Abstimmung,
-    Abstimmungsoption,
+from modernesoftwarentwicklungws26.abstimmung.application.abstimmung_service import (
+    AbstimmungService,
 )
-from modernesoftwarentwicklungws26.abstimmung.infrastructure.in_memory import (
+from modernesoftwarentwicklungws26.abstimmung.application.abstimmungs_info_adapter import (
+    AbstimmungsInfoAdapter,
+)
+from modernesoftwarentwicklungws26.abstimmung.infrastructure.in_memory_abstimmung_repository import (  # noqa: E501
     InMemoryAbstimmungRepository,
 )
 from modernesoftwarentwicklungws26.auswertung.application.auswertungs_service import (
@@ -35,7 +35,8 @@ from modernesoftwarentwicklungws26.identity.domain.model.wahlberechtigung import
 from modernesoftwarentwicklungws26.identity.infrastructure.in_memory import (
     InMemoryVerzeichnisse,
 )
-from modernesoftwarentwicklungws26.shared.ids import AbstimmungId, OptionId, PersonId
+from modernesoftwarentwicklungws26.shared.events import AbstimmungBeendet, InProcessPublisher
+from modernesoftwarentwicklungws26.shared.ids import PersonId
 from modernesoftwarentwicklungws26.stimmabgabe.domain.service.stimmabgabe_service import (
     StimmabgabeService,
 )
@@ -52,36 +53,37 @@ def main() -> None:
     jetzt = datetime.now(UTC)
     start = jetzt - timedelta(minutes=1)
     ende = jetzt + timedelta(days=1)
-    optionen = (Abstimmungsoption(OptionId.neu(), "ja"), Abstimmungsoption(OptionId.neu(), "nein"))
-    abstimmung = Abstimmung(
-        AbstimmungId.neu(),
-        "soll ein neuer park entstehen?",
-        "beispiel",
-        start - timedelta(days=1),
-        start,
-        ende,
-        optionen,
-    )
+    stichtag = start - timedelta(days=1)
+    publisher = InProcessPublisher()
     abstimmungen = InMemoryAbstimmungRepository()
-    abstimmungen.speichern(abstimmung)
-    abstimmung.starten(jetzt)
+    abstimmung_service = AbstimmungService(abstimmungen, publisher)
+    abstimmung_id = abstimmung_service.erstelle_abstimmung(
+        "soll ein neuer park entstehen?", "beispiel", ["ja", "nein"], stichtag, start, ende
+    )
+    abstimmung_service.pruefe_zeitplan(jetzt)
+    abstimmung = abstimmungen.finde_nach_id(abstimmung_id)
+    assert abstimmung is not None
+    optionen = abstimmung.optionen
     personen, verzeichnisse = Registrierung(), InMemoryVerzeichnisse()
     melde_id = MeldeId("beispielperson")
     code = EinladungscodeWert.neu()
     personen.einladung_hinterlegen(Einladung(code, melde_id, ende))
     person_id: PersonId | None = None
     verzeichnisse.speichern(
-        Waehlerverzeichnis(abstimmung.id, abstimmung.stichtag, jetzt, frozenset({melde_id}))
+        Waehlerverzeichnis(abstimmung_id, stichtag, jetzt, frozenset({melde_id}))
     )
     stimmen = StimmabgabeService(
         in_memory_stimmzettel_repository.InMemoryStimmzettelRepository(),
         WaehlerTokenService(secrets.token_bytes(32)),
         Wahlberechtigung(personen, verzeichnisse),
-        AbstimmungsInfo(abstimmungen),
+        AbstimmungsInfoAdapter(abstimmungen),
     )
     ergebnisse = InMemoryErgebnisRepository()
     auswertung = AuswertungsService(stimmen, ergebnisse)
     freigabe = ErgebnisVeroeffentlichung(ergebnisse)
+    publisher.abonniere(
+        AbstimmungBeendet, lambda event: auswertung.werte_aus(event, event.zeitpunkt)
+    )
     print("beispiel: alle daten gehen beim beenden verloren.")
     print(f"test-einladungscode: {code.wert} (einmal verwendbar)")
     print("bitte nur ein testpasswort verwenden; die eingabe ist sichtbar.")
@@ -133,8 +135,7 @@ def main() -> None:
                 print("abgemeldet.")
             elif auswahl == "8":
                 # für die vorführung wird der zeitpunkt des abstimmungsendes simuliert.
-                event = abstimmung_beenden(abstimmungen, abstimmung.id, ende)
-                auswertung.werte_aus(event, ende)
+                abstimmung_service.pruefe_zeitplan(ende)
                 freigabe.veroeffentlichen(abstimmung.id)
                 ergebnis = freigabe.anzeigen(abstimmung.id)
                 if ergebnis is not None:

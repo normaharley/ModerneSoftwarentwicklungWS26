@@ -53,9 +53,9 @@ class InProcessPublisher:
     """Stellt ein Event synchron allen Abonnenten seines genauen Typs zu."""
 
     def __init__(self) -> None:
-        self._abonnenten: dict[type[DomainEvent], list[Callable[[Any], None]]] = defaultdict(list)
+        self._abonnenten: dict[type[DomainEvent], list[Callable[[Any], object]]] = defaultdict(list)
 
-    def abonniere[E: DomainEvent](self, event_typ: type[E], handler: Callable[[E], None]) -> None:
+    def abonniere[E: DomainEvent](self, event_typ: type[E], handler: Callable[[E], object]) -> None:
         self._abonnenten[event_typ].append(handler)
 
     def veroeffentliche(self, event: DomainEvent) -> None:
