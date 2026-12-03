@@ -133,6 +133,15 @@ class PasswortHash:
         return hmac.compare_digest(berechnet, bytes.fromhex(erwartet))
 
 
+@dataclass(frozen=True)
+class Meldeeintrag:
+    """Eintrag des externen Melderegisters, kommt nur über die ACL ``Melderegister`` herein."""
+
+    melde_id: MeldeId
+    name: str
+    adresse: Adresse
+
+
 def _pbkdf2(klartext: str, salt: bytes, iterationen: int) -> bytes:
     return hashlib.pbkdf2_hmac("sha256", klartext.encode(), salt, iterationen)
 
