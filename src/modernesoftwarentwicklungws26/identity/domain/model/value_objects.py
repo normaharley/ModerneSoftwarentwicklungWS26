@@ -9,6 +9,8 @@ import hmac
 import re
 import secrets
 from dataclasses import dataclass, field, fields
+from datetime import datetime
+from enum import Enum, auto
 from typing import Self
 
 from modernesoftwarentwicklungws26.shared.ids import EntitaetsId
@@ -37,6 +39,12 @@ def _pruefe(muster: re.Pattern[str], wert: str, bezeichnung: str) -> None:
     """
     if not muster.fullmatch(wert):
         raise ValueError(f"{bezeichnung} ist ungültig: {wert!r}")
+
+
+def _mit_zeitzone(zeitpunkt: datetime) -> datetime:
+    if zeitpunkt.tzinfo is None:
+        raise ValueError("Der Zeitpunkt braucht eine Zeitzone, z. B. datetime.now(UTC)")
+    return zeitpunkt
 
 
 @dataclass(frozen=True)
@@ -135,3 +143,8 @@ class EinladungscodeId(EntitaetsId):
 
 class WaehlerverzeichnisId(EntitaetsId):
     """ID eines Wählerverzeichnisses. Bleibt in ``identity`` (Übung 4, A8)."""
+
+
+class Rolle(Enum):
+    BUERGER = auto()
+    ADMIN = auto()
