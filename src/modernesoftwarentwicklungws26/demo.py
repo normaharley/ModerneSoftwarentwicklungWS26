@@ -14,9 +14,8 @@ from modernesoftwarentwicklungws26.abstimmung.infrastructure.in_memory_abstimmun
 )
 from modernesoftwarentwicklungws26.auswertung.application.auswertungs_service import (
     AuswertungsService,
-    ErgebnisVeroeffentlichung,
 )
-from modernesoftwarentwicklungws26.auswertung.infrastructure.in_memory import (
+from modernesoftwarentwicklungws26.auswertung.infrastructure.in_memory_ergebnis_repository import (
     InMemoryErgebnisRepository,
 )
 from modernesoftwarentwicklungws26.identity.application.einladungscode_service import (
@@ -106,10 +105,7 @@ def main() -> None:
     )
     ergebnisse = InMemoryErgebnisRepository()
     auswertung = AuswertungsService(stimmen, ergebnisse)
-    freigabe = ErgebnisVeroeffentlichung(ergebnisse)
-    publisher.abonniere(
-        AbstimmungBeendet, lambda event: auswertung.werte_aus(event, event.zeitpunkt)
-    )
+    publisher.abonniere(AbstimmungBeendet, auswertung.werte_aus)
 
     abstimmung_id = abstimmung_service.erstelle_abstimmung(
         "Soll ein neuer Park entstehen?", "Beispiel", ["Ja", "Nein"], stichtag, start, ende
@@ -173,12 +169,12 @@ def main() -> None:
                 print("Abgemeldet.")
             elif auswahl == "8":
                 abstimmung_service.pruefe_zeitplan(ende)
-                freigabe.veroeffentlichen(abstimmung_id)
-                ergebnis = freigabe.anzeigen(abstimmung_id)
+                auswertung.veroeffentliche(abstimmung_id)
+                ergebnis = ergebnisse.finde_nach_abstimmung(abstimmung_id)
                 if ergebnis is not None:
-                    print("Ergebnis:")
-                    for _, bezeichnung, anzahl in ergebnis.stimmen:
-                        print(f"{bezeichnung}: {anzahl}")
+                    print(f"Ergebnis ({ergebnis.beteiligung} Stimmen):")
+                    for option_id, bezeichnung in ergebnis.optionen:
+                        print(f"{bezeichnung}: {ergebnis.stimmenverteilung[option_id]}")
                 print("Das Beispiel ist abgeschlossen.")
                 break
             elif auswahl == "9":
