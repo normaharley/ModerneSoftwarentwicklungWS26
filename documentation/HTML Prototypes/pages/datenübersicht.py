@@ -1,12 +1,9 @@
-import streamlit as st
 import pandas as pd
+import streamlit as st
 
 st.title("Datenübersicht")
 
-data = {
-    "Name": ["Anna", "Max", "Lisa"],
-    "Punkte": [85, 92, 78]
-}
+data = {"Name": ["Anna", "Max", "Lisa"], "Punkte": [85, 92, 78]}
 
 df = pd.DataFrame(data)
 

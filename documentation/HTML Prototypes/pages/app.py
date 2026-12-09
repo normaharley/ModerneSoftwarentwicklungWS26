@@ -1,12 +1,9 @@
 import streamlit as st
-#run with:
-#python -m streamlit run app.py
 
-st.set_page_config(
-    page_title="Meine Anwendung",
-    page_icon="📊",
-    layout="wide"
-)
+# run with:
+# python -m streamlit run app.py
+
+st.set_page_config(page_title="Meine Anwendung", page_icon="📊", layout="wide")
 
 st.title("Willkommen!")
 

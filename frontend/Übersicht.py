@@ -166,6 +166,30 @@ st.markdown(
         border-radius: 8px;
     }
 
+    .vote-result {
+        margin-top: .65rem;
+        font-size: .84rem;
+        color: #526057;
+    }
+
+    .vote-result-labels {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 5px;
+    }
+
+    .vote-bar {
+        height: 7px;
+        background: #e7ece8;
+        border-radius: 10px;
+        overflow: hidden;
+    }
+
+    .vote-bar-fill {
+        height: 7px;
+        background: #39845f;
+    }
+
     .footer {
         background: #203d32;
         color: white;
@@ -206,8 +230,7 @@ ABSTIMMUNGEN = [
         "titel": "Ein neues Jugendzentrum",
         "kategorie": "Jugend · Soziales",
         "beschreibung": (
-            "Soll ein neues Jugendzentrum mit Freizeit- und "
-            "Bildungsangeboten entstehen?"
+            "Soll ein neues Jugendzentrum mit Freizeit- und Bildungsangeboten entstehen?"
         ),
         "status": "Bevorstehend",
         "status_key": "upcoming",
@@ -221,8 +244,7 @@ ABSTIMMUNGEN = [
         "titel": "Autofreie Innenstadt",
         "kategorie": "Verkehr · Mobilität",
         "beschreibung": (
-            "Soll der Innenstadtbereich dauerhaft für den privaten "
-            "Autoverkehr gesperrt werden?"
+            "Soll der Innenstadtbereich dauerhaft für den privaten Autoverkehr gesperrt werden?"
         ),
         "status": "Abgeschlossen",
         "status_key": "finished",
@@ -249,6 +271,7 @@ if "show_login" not in st.session_state:
 
 # ---------------------- Login-Dialog ------------------------
 
+
 @st.dialog("Anmelden")
 def login_dialog():
     st.write("Melde dich bei Bürgerstimme an.")
@@ -267,6 +290,7 @@ def login_dialog():
             st.rerun()
         else:
             st.error("Bitte E-Mail-Adresse und Passwort eingeben.")
+
 
 # ---------------------- Kopfbereich -------------------------
 
@@ -289,17 +313,17 @@ with top_right:
             login_dialog()
 
 # Navigation
-#nav1, nav2, nav3, nav4 = st.columns([1, 1.4, 1, 1])
-#with nav1:
+# nav1, nav2, nav3, nav4 = st.columns([1, 1.4, 1, 1])
+# with nav1:
 #    st.page_link("Übersicht.py", label="Startseite", icon="🏠")
-#with nav2:
+# with nav2:
 #    st.markdown("**Abstimmungen**")
-#with nav3:
+# with nav3:
 #    st.markdown("Ergebnisse")
-#with nav4:
+# with nav4:
 #    st.markdown("Kontakt")
 
-#st.divider()
+# st.divider()
 
 # ---------------------- Hero-Bereich ------------------------
 
@@ -366,14 +390,13 @@ with search_col:
 filtered_votes = ABSTIMMUNGEN
 
 if status_filter != "Alle Status":
-    filtered_votes = [
-        v for v in filtered_votes if v["status"] == status_filter
-    ]
+    filtered_votes = [v for v in filtered_votes if v["status"] == status_filter]
 
 if search_term.strip():
     term = search_term.lower().strip()
     filtered_votes = [
-        v for v in filtered_votes
+        v
+        for v in filtered_votes
         if term in v["titel"].lower()
         or term in v["kategorie"].lower()
         or term in v["beschreibung"].lower()
@@ -384,23 +407,24 @@ if not filtered_votes:
 else:
     # Drei Karten pro Zeile
     for start in range(0, len(filtered_votes), 3):
-        row_votes = filtered_votes[start:start + 3]
+        row_votes = filtered_votes[start : start + 3]
         cols = st.columns(3)
 
-        for col, vote in zip(cols, row_votes):
+        # strict=False: Die letzte Zeile kann weniger als 3 Karten haben.
+        for col, vote in zip(cols, row_votes, strict=False):
             with col:
                 status_class = vote["status_key"]
                 ja_nein_html = ""
 
                 if vote["ja"] is not None:
                     ja_nein_html = f"""
-                    <div style="margin-top:.65rem; font-size:.84rem; color:#526057;">
-                        <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
-                            <span>Ja: {vote['ja']} %</span>
-                            <span>Nein: {vote['nein']} %</span>
+                    <div class="vote-result">
+                        <div class="vote-result-labels">
+                            <span>Ja: {vote["ja"]} %</span>
+                            <span>Nein: {vote["nein"]} %</span>
                         </div>
-                        <div style="height:7px; background:#e7ece8; border-radius:10px; overflow:hidden;">
-                            <div style="height:7px; width:{vote['ja']}%; background:#39845f;"></div>
+                        <div class="vote-bar">
+                            <div class="vote-bar-fill" style="width:{vote["ja"]}%;"></div>
                         </div>
                     </div>
                     """
@@ -408,12 +432,12 @@ else:
                 st.markdown(
                     f"""
                     <div class="vote-card">
-                        <span class="status {status_class}">{vote['status']}</span>
-                        <div class="category">{vote['kategorie']}</div>
-                        <h3>{vote['titel']}</h3>
-                        <p>{vote['beschreibung']}</p>
+                        <span class="status {status_class}">{vote["status"]}</span>
+                        <div class="category">{vote["kategorie"]}</div>
+                        <h3>{vote["titel"]}</h3>
+                        <p>{vote["beschreibung"]}</p>
                         <p style="font-size:.84rem; margin-top:auto;">
-                            <strong>{vote['datum_label']}:</strong> {vote['datum']}
+                            <strong>{vote["datum_label"]}:</strong> {vote["datum"]}
                         </p>
                         {ja_nein_html}
                     </div>
