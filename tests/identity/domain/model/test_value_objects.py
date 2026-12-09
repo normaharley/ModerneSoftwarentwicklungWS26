@@ -6,10 +6,14 @@ import pytest
 
 from modernesoftwarentwicklungws26.identity.domain.model.value_objects import (
     Adresse,
+    EinladungscodeId,
     EinladungscodeWert,
     EmailAdresse,
     MeldeId,
+    PasswortHash,
+    WaehlerverzeichnisId,
 )
+from modernesoftwarentwicklungws26.shared.ids import EntitaetsId, PersonId
 
 # --------------------------------------------------------------------------- #
 # EmailAdresse
@@ -307,3 +311,63 @@ def test_melde_id_ist_unveraenderlich() -> None:
     melde_id = MeldeId("W-000123")
     with pytest.raises(dataclasses.FrozenInstanceError):
         melde_id.wert = "W-000124"  # type: ignore[misc]
+
+
+# --------------------------------------------------------------------------- #
+# PasswortHash (Übung 3, Kap. 4: "Das Passwort wird nie im Klartext gehalten")
+# --------------------------------------------------------------------------- #
+
+HASH = PasswortHash.aus_klartext("geheim123")
+
+
+def test_passwort_hash_enthaelt_den_klartext_nicht() -> None:
+    assert "geheim123" not in HASH.wert
+
+
+def test_passwort_hash_passt_nur_zum_richtigen_passwort() -> None:
+    assert HASH.passt_zu("geheim123") is True
+    assert HASH.passt_zu("geheim124") is False
+    assert HASH.passt_zu("") is False
+
+
+def test_passwort_hash_ist_gesalzen() -> None:
+    assert PasswortHash.aus_klartext("geheim123") != HASH
+
+
+def test_passwort_hash_laesst_sich_aus_dem_gespeicherten_wert_wiederherstellen() -> None:
+    assert PasswortHash(HASH.wert).passt_zu("geheim123") is True
+
+
+def test_passwort_hash_erscheint_nicht_im_repr() -> None:
+    assert HASH.wert not in repr(HASH)
+
+
+def test_leeres_passwort_wird_abgelehnt() -> None:
+    with pytest.raises(ValueError):
+        PasswortHash.aus_klartext("")
+
+
+@pytest.mark.parametrize(
+    "wert",
+    [
+        pytest.param("geheim123", id="klartext"),
+        pytest.param("pbkdf2_sha256$600000$abc$def", id="kurzes-salt"),
+        pytest.param("", id="leer"),
+    ],
+)
+def test_passwort_hash_lehnt_ungueltiges_format_ab(wert: str) -> None:
+    with pytest.raises(ValueError):
+        PasswortHash(wert)
+
+
+# --------------------------------------------------------------------------- #
+# IDs, die in identity bleiben (Übung 4, A8)
+# --------------------------------------------------------------------------- #
+
+
+@pytest.mark.parametrize("id_typ", [EinladungscodeId, WaehlerverzeichnisId])
+def test_lokale_ids_sind_typsichere_entitaets_ids(id_typ: type[EntitaetsId]) -> None:
+    erste = id_typ.neu()
+    assert isinstance(erste, EntitaetsId)
+    assert erste != id_typ.neu()
+    assert erste != PersonId(erste.wert)
