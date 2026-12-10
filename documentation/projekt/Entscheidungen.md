@@ -225,6 +225,21 @@ Hier sind wir von der Vorgabe abgewichen. Die Gründe stehen in [Übung 4][u4a].
 | E25 | Test vor Code, damit jede Regel einen Test bekommt. In der Historie zeigt sich das bei den ersten Value Objects ([`6aef3fb`][c-tdd1] vor [`38ff58b`][c-tdd2]), danach liegen Tests und Code in denselben Commits | `umgesetzt (main)` | main | [Übung 3][u3vor] |
 | E26 | Deutsche Fachbegriffe ohne Umlaute, Methoden nach PEP 8. Warum deutsch: Begründung nicht dokumentiert | `umgesetzt (main)` | main | [Übung 3][u3code] |
 
+## Übung 5 (E27 ff.)
+
+Festgelegt vor Beginn von Übung 5. Begründungen und Abweichungen (A25 ff.) stehen in [Übung 5][u5fest], hier nur die Übersicht.
+
+| ID | Entscheidung | Status | Branch | Quelle |
+|---|---|---|---|---|
+| E27 | SonarQube Cloud analysiert in der CI, das Quality Gate ist nur informativ (A26). Wartet noch auf die Einrichtung in SonarQube Cloud | `umgesetzt (nur uebung5)` | uebung5 | [Übung 5][u5fest] |
+| E28 | Oberfläche mit Streamlit im Package `oberflaeche`, geprüft wie der übrige Code (A25) | `entworfen, nicht gebaut` | – | [Übung 5][u5fest] |
+| E29 | Die Oberfläche zeigt Ergebnisse nur nach Ende und Veröffentlichung. R1 bleibt für `StimmenAbfrage` offen | `entworfen, nicht gebaut` | – | [Übung 5][u5fest] |
+| E30 | Die Oberfläche bietet nur Funktionen für Bürgerinnen und Bürger. Abstimmungen kommen aus Beispieldaten, Ergebnisse werden sofort veröffentlicht | `entworfen, nicht gebaut` | – | [Übung 5][u5fest] |
+| E31 | Fachsprache aus Übung 3 auch in der Oberfläche, keine Kategorie, „Bürgerstimme“ nur als Produktname (beantwortet F6) | `entworfen, nicht gebaut` | – | [Übung 5][u5fest] |
+| E32 | Zweigabdeckung dauerhaft erzwingen, dazu einmalig Mutationstests | `entworfen, nicht gebaut` | – | [Übung 5][u5fest] |
+
+[u5fest]: ../Uebung5.md#festlegungen-vor-beginn
+
 [u2ci]: ../Uebung2.md#1-einführung-in-cicd
 [u2dep]: ../Uebung2.md#4-deployment-konzepte
 [u2pr]: ../Uebung2.md#5-branching-und-pull-requests-in-verbindung-mit-cicd

@@ -44,6 +44,7 @@ Beschlossen heißt bei uns nicht gebaut. Deshalb hat jede Entscheidung genau ein
 |---|---|
 | `umgesetzt (main)` | steht auf `main` im Code oder in der Konfiguration |
 | `umgesetzt (nur uebung4)` | gibt es bisher nur auf `uebung4` |
+| `umgesetzt (nur uebung5)` | gibt es bisher nur auf `uebung5` |
 | `Prototyp (nur uebung5)` | zum Anschauen, nicht mit dem Code verbunden |
 | `entworfen, nicht gebaut` | aufgeschrieben, aber auf keinem der drei Branches im Code |
 | `offen` | noch nicht entschieden oder noch nicht nachgezogen |

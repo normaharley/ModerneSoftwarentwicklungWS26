@@ -4,14 +4,14 @@
 
 ## Was wir noch klären müssen
 
-Alle Fragen haben den Status `offen`.
+Alle Fragen haben den Status `offen`, außer F6 (entschieden mit [E31](Entscheidungen.md#übung-5-e27-ff)).
 
-- **F1:** Dürfen Zwischenergebnisse sichtbar sein, solange noch abgestimmt wird? ([R1](Entscheidungen.md#r1-zwischenergebnisse-während-der-abstimmung))
+- **F1:** Dürfen Zwischenergebnisse sichtbar sein, solange noch abgestimmt wird? ([R1](Entscheidungen.md#r1-zwischenergebnisse-während-der-abstimmung)) Für die Oberfläche ist das mit [E29](Entscheidungen.md#übung-5-e27-ff) entschieden (nein), für die Schnittstelle `StimmenAbfrage` noch nicht.
 - **F2:** Was wird aus `main()` und den Platzhaltern der Projektvorlage? ([R4](Entscheidungen.md#r4-main-aus-der-projektvorlage))
 - **F3:** Woher kommt das HMAC-Geheimnis im Betrieb, und gibt es eines für alles oder eines pro Abstimmung? ([E5](Entscheidungen.md#e5-waehlertoken-per-hmac))
 - **F4:** Passen wir Übung 3 an die vereinbarten Namen an? ([V1](Entscheidungen.md#v1-ein-name-pro-context))
 - **F5:** Welche Anforderungen gelten, und wer beendet eine Abstimmung? (W11)
-- **F6:** Übernehmen wir Namen und Begriffe der Prototypen? Gehören Kategorie, Initiator und Enthaltung ins Modell? (W6)
+- **F6:** Übernehmen wir Namen und Begriffe der Prototypen? Gehören Kategorie, Initiator und Enthaltung ins Modell? (W6) **Entschieden ([E31](Entscheidungen.md#übung-5-e27-ff)):** Fachsprache aus Übung 3, keine Kategorie und kein Initiator. Enthaltung gibt es nur, wenn eine Abstimmung sie als Option anlegt. „Bürgerstimme“ bleibt Produktname.
 - **F7:** Welchen Status haben die Prototypen nach einem Merge? Unsere sieben Werte passen dann nicht.
 - **F8:** Tragen wir nach, warum wir Python benutzen? ([E1](Entscheidungen.md#e1-python-statt-java))
 - **F9:** Wo soll eVote später laufen? ([E17](Entscheidungen.md#e17-wo-läuft-das-später))

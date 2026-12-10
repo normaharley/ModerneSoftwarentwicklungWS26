@@ -38,3 +38,23 @@ jobs:
         with:
           name: coverage-report
           path: coverage.xml
+
+  # Metriken und technische Schuld in SonarQube Cloud (Übung 5, A26).
+  # Das Quality Gate ist nur informativ: Der Scan wartet nicht auf das Ergebnis.
+  sonar:
+    runs-on: ubuntu-latest
+    needs: test
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0  # Sonar braucht die Historie, um neuen Code zu erkennen
+      - name: Download coverage report
+        uses: actions/download-artifact@v8
+        with:
+          name: coverage-report
+      - name: Analyze with SonarQube Cloud
+        # Ohne Secret (vor der Einrichtung, in Forks) wird der Scan übersprungen statt rot.
+        if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@v6

@@ -28,6 +28,10 @@ dev = [
 testpaths = ["tests"]
 addopts = "--import-mode=importlib --cov=modernesoftwarentwicklungws26 --cov-report=term-missing --cov-report=xml"
 
+[tool.coverage.run]
+# Relative Pfade in coverage.xml, damit SonarQube Cloud sie den Dateien zuordnen kann (Übung 5).
+relative_files = true
+
 [tool.coverage.report]
 exclude_also = ['if __name__ == "__main__":']
 
