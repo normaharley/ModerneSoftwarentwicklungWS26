@@ -5,12 +5,15 @@
 Voraussetzung: [uv](https://docs.astral.sh/uv/) ist installiert.
 
 ```bash
-uv sync                              # einmalig: Abhängigkeiten installieren
-uv run modernesoftwarentwicklungws26 # Programm starten
-uv run pytest                        # Tests ausführen
-make check                           # alle CI-Prüfungen: Lint, Format, Tests
-make fix                             # Lint-Fehler beheben und Code formatieren
+uv sync                                             # einmalig: Abhängigkeiten installieren
+uv run python -m modernesoftwarentwicklungws26.demo # Beispielabstimmung im Terminal
+uv run modernesoftwarentwicklungws26                # Programm starten
+uv run pytest                                       # Tests ausführen
+make check                                          # alle CI-Prüfungen, Tests mit 100 % Coverage
+make fix                                            # Lint-Fehler beheben und Code formatieren
 ```
+
+**Demo:** Zum Stichtag erstellt die Demo das Wählerverzeichnis aus einem Fake-Melderegister und zeigt den Einladungscode der Beispielperson an, als käme er per Brief. Bei der Registrierung fragt sie Name, E-Mail-Adresse, Testpasswort und Adresse ab. Das Passwort ist bei der Eingabe sichtbar, bitte kein echtes verwenden. Option 8 simuliert das Ende der Abstimmung und zeigt das Ergebnis. Alle Daten liegen nur im Arbeitsspeicher.
 
 ## 5. eVote: Online-Abstimmungssystem für Bürgerbefragungen
 
