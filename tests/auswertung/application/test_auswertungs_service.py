@@ -59,6 +59,18 @@ def test_werte_aus_zaehlt_jede_option_auch_ohne_stimmen(
     assert ergebnis.veroeffentlicht is False
 
 
+def test_werte_aus_wenn_jede_option_stimmen_hat(
+    service: AuswertungsService, stimmen: FakeStimmen, ergebnisse: InMemoryErgebnisRepository
+) -> None:
+    # Gefunden mit Mutationstests (Übung 5): Mit "<" statt "<=" würde dieser Normalfall
+    # als "Stimmen für eine fremde Option" abgelehnt.
+    stimmen.zaehlung = {JA: 3, NEIN: 1, ENTHALTUNG: 2}
+    service.werte_aus(BEENDET)
+    ergebnis = ergebnisse.finde_nach_abstimmung(ABSTIMMUNG)
+    assert ergebnis is not None
+    assert ergebnis.stimmenverteilung == {JA: 3, NEIN: 1, ENTHALTUNG: 2}
+
+
 def test_erneute_zustellung_aendert_das_ergebnis_nicht(
     service: AuswertungsService, stimmen: FakeStimmen, ergebnisse: InMemoryErgebnisRepository
 ) -> None:
