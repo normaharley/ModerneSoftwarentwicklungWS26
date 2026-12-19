@@ -103,7 +103,21 @@ Alle übrigen Funktionen haben eine Komplexität von höchstens 3 und höchstens
 
 ### 2. Test Coverage erweitern und Code Coverage verbessern
 
-*Noch nicht bearbeitet.*
+**Ausgangslage:** Seit Übung 4 liegt die Zeilenabdeckung bei 100 % (348 Tests), das Ziel des Aufgabenblatts von 80 % ist also erreicht. Zeilenabdeckung zeigt aber nur, dass jede Zeile einmal lief, nicht dass jeder Weg durch ein `if` getestet ist und erst recht nicht, dass ein Test einen Fehler bemerken würde. Deshalb messen wir zwei strengere Werte (E32).
+
+#### Zweigabdeckung
+
+Gemessen mit `pytest --cov-branch` (coverage.py): Von 154 Zweigen war genau einer nie genommen, in `demo.main` beim Menüpunkt 8 der Fall `ergebnis is None`. Dieser Fall kann nicht eintreten, weil `AuswertungsService.veroeffentliche` ohne Ergebnis einen `ValueError` wirft. Ein Test dafür ginge nur, wenn man `veroeffentliche` fälschen würde. Wir haben den toten Zweig deshalb durch ein `assert` ersetzt, wie es dieselbe Funktion schon für `abstimmung` tut.
+
+Die Zweigabdeckung gilt jetzt dauerhaft: `branch = true` in [pyproject.toml](../pyproject.toml) wirkt in `make check` und in der CI, und die Schwelle bleibt bei 100 %. Sonar liest die Zweige ebenfalls aus `coverage.xml` und zeigt sie als „Condition Coverage“.
+
+Nebenwirkung auf Aufgabe 1: Die zyklomatische Komplexität von `demo.main` sinkt dadurch von 19 auf 18 (Ruff `C901`). Die Vorher-Messung in Aufgabe 1 bezieht sich auf Commit `2d4c8df`.
+
+#### TDD-Zyklen
+
+| # | Rot | Grün | Stand |
+|---|---|---|---|
+| 19 | `branch = true` gesetzt: Gesamtabdeckung 99,91 %, `make check` scheitert an Zweig 174→178 in `demo.py` | toten Zweig durch `assert ergebnis is not None` ersetzt | 348/348 grün, 100 % Zeilen- und Zweigabdeckung |
 
 ### 3. Technical Debt und Regelverletzungen mit LLM analysieren
 

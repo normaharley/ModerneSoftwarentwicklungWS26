@@ -31,6 +31,8 @@ addopts = "--import-mode=importlib --cov=modernesoftwarentwicklungws26 --cov-rep
 [tool.coverage.run]
 # Relative Pfade in coverage.xml, damit SonarQube Cloud sie den Dateien zuordnen kann (Übung 5).
 relative_files = true
+# Zweigabdeckung: Auch jeder nicht genommene Zweig eines if zählt als Lücke (Übung 5, E32).
+branch = true
 
 [tool.coverage.report]
 exclude_also = ['if __name__ == "__main__":']

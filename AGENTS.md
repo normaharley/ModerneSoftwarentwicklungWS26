@@ -26,9 +26,9 @@ uv run pytest -k lehnt_leeren_titel_ab               # single test
 uv run python -m modernesoftwarentwicklungws26.demo  # interactive terminal demo
 ```
 
-`make check` runs `ruff check`, `ruff format --check`, `mypy` (strict, `src` and `tests`), `lint-imports` and `pytest --cov-fail-under=100`.
+`make check` runs `ruff check`, `ruff format --check`, `mypy` (strict, `src` and `tests`), `lint-imports` and `pytest --cov-fail-under=100`. Coverage counts lines **and** branches (`branch = true`, Übung 5, E32).
 
-**Definition of done:** `make check` passes. Do not lower the coverage threshold, add `# pragma: no cover`, loosen mypy or weaken an import-linter contract to get green. If a check seems wrong, say so and ask.
+**Definition of done:** `make check` passes. Do not lower the coverage threshold, turn off branch coverage, add `# pragma: no cover`, loosen mypy or weaken an import-linter contract to get green. If a check seems wrong, say so and ask.
 
 ## TDD workflow
 
