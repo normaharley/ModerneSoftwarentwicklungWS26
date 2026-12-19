@@ -88,6 +88,8 @@ def test_verifiziertes_konto_bekommt_keinen_code(umgebung: Umgebung) -> None:
     umgebung.personen.speichern(anna)
     umgebung.service.generiere_codes_fuer_neue(EVENT, ABLAUF)
     assert umgebung.code_von(ANNA) == []
+    # Mutationstests (Übung 5): Wer übersprungen wird, beendet die Schleife nicht.
+    assert len(umgebung.code_von(BEN)) == 1
 
 
 def test_gueltiger_offener_code_reicht(umgebung: Umgebung) -> None:
@@ -105,9 +107,12 @@ def test_abgelaufener_code_wird_ersetzt(umgebung: Umgebung) -> None:
 
 
 def test_nur_wer_im_verzeichnis_steht_bekommt_einen_code() -> None:
-    umgebung = Umgebung(gemeldet=[ANNA, BEN], im_verzeichnis=[ANNA])
+    # Die Fehlende steht vorn: Mutationstests (Übung 5) zeigten, dass sonst ein "break"
+    # statt "continue" unbemerkt bliebe.
+    umgebung = Umgebung(gemeldet=[ANNA, BEN], im_verzeichnis=[BEN])
     umgebung.service.generiere_codes_fuer_neue(EVENT, ABLAUF)
-    assert umgebung.code_von(BEN) == []
+    assert umgebung.code_von(ANNA) == []
+    assert len(umgebung.code_von(BEN)) == 1
 
 
 def test_ohne_verzeichnis_wird_abgelehnt(umgebung: Umgebung) -> None:
