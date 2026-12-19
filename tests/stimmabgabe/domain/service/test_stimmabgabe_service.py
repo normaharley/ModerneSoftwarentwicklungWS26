@@ -89,7 +89,7 @@ def test_nicht_berechtigte_person_wird_abgelehnt(
     service: StimmabgabeService, berechtigung: FakeBerechtigung
 ) -> None:
     berechtigung.gesperrt.add((ANNA, ABSTIMMUNG))
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="nicht abstimmen"):
         service.stimme_abgeben(ANNA, ABSTIMMUNG, JA, JETZT)
     assert service.hat_teilgenommen(ANNA, ABSTIMMUNG) is False
 
@@ -102,7 +102,7 @@ def test_berechtigung_wird_pro_abstimmung_geprueft(
     nach_umzug = AbstimmungId.neu()
     berechtigung.gesperrt.add((ANNA, nach_umzug))
     service.stimme_abgeben(ANNA, ABSTIMMUNG, JA, JETZT)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="nicht abstimmen"):
         service.stimme_abgeben(ANNA, nach_umzug, JA, JETZT)
     assert service.hat_teilgenommen(ANNA, ABSTIMMUNG) is True
     assert service.hat_teilgenommen(ANNA, nach_umzug) is False
@@ -112,20 +112,20 @@ def test_geschlossene_abstimmung_wird_abgelehnt(
     service: StimmabgabeService, abstimmungen: FakeAbstimmungen
 ) -> None:
     abstimmungen.offen = False
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="nicht offen"):
         service.stimme_abgeben(ANNA, ABSTIMMUNG, JA, JETZT)
     assert service.hat_teilgenommen(ANNA, ABSTIMMUNG) is False
 
 
 def test_fremde_option_wird_abgelehnt(service: StimmabgabeService) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="gehört nicht"):
         service.stimme_abgeben(ANNA, ABSTIMMUNG, OptionId.neu(), JETZT)
     assert service.hat_teilgenommen(ANNA, ABSTIMMUNG) is False
 
 
 def test_zweite_stimme_wird_abgelehnt(service: StimmabgabeService) -> None:
     service.stimme_abgeben(ANNA, ABSTIMMUNG, JA, JETZT)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="bereits abgestimmt"):
         service.stimme_abgeben(ANNA, ABSTIMMUNG, NEIN, JETZT)
     assert service.zaehle_stimmen(ABSTIMMUNG) == {JA: 1}
 
@@ -160,7 +160,7 @@ def test_stimme_aendern(service: StimmabgabeService) -> None:
 
 
 def test_aendern_ohne_abgegebene_stimme_wird_abgelehnt(service: StimmabgabeService) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="noch keine Stimme"):
         service.stimme_aendern(ANNA, ABSTIMMUNG, NEIN, JETZT)
 
 
@@ -170,14 +170,14 @@ def test_aendern_nach_schluss_wird_abgelehnt(
     # Übung 3: "Eine Stimme darf nur geändert werden, solange die Abstimmung offen ist."
     service.stimme_abgeben(ANNA, ABSTIMMUNG, JA, JETZT)
     abstimmungen.offen = False
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="nicht offen"):
         service.stimme_aendern(ANNA, ABSTIMMUNG, NEIN, JETZT)
     assert service.zaehle_stimmen(ABSTIMMUNG) == {JA: 1}
 
 
 def test_aendern_auf_fremde_option_wird_abgelehnt(service: StimmabgabeService) -> None:
     service.stimme_abgeben(ANNA, ABSTIMMUNG, JA, JETZT)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="gehört nicht"):
         service.stimme_aendern(ANNA, ABSTIMMUNG, OptionId.neu(), JETZT)
     assert service.zaehle_stimmen(ABSTIMMUNG) == {JA: 1}
 
