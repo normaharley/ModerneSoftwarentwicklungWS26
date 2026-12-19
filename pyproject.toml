@@ -34,6 +34,12 @@ relative_files = true
 # Zweigabdeckung: Auch jeder nicht genommene Zweig eines if zählt als Lücke (Übung 5, E32).
 branch = true
 
+[tool.mutmut]
+# Einmalige Mutationstests (Übung 5, E32b), ohne mutmut als feste Abhängigkeit:
+#   uv run --with mutmut==3.10.0 mutmut run
+source_paths = ["src/"]
+pytest_add_cli_args = ["--no-cov"]
+
 [tool.coverage.report]
 exclude_also = ['if __name__ == "__main__":']
 

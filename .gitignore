@@ -7,3 +7,4 @@ coverage.xml
 .env
 .mypy_cache/
 .import_linter_cache/
+mutants/
