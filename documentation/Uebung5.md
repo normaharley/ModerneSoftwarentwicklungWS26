@@ -113,11 +113,55 @@ Die Zweigabdeckung gilt jetzt dauerhaft: `branch = true` in [pyproject.toml](../
 
 Nebenwirkung auf Aufgabe 1: Die zyklomatische Komplexität von `demo.main` sinkt dadurch von 19 auf 18 (Ruff `C901`). Die Vorher-Messung in Aufgabe 1 bezieht sich auf Commit `2d4c8df`.
 
+#### Mutationstests
+
+Ein Mutationstest-Werkzeug baut viele kleine Fehler in den Code ein (aus `or` wird `and`, aus `<=` wird `<`, ein Argument wird `None`) und führt für jede dieser **Mutanten** die Tests aus. Schlägt kein Test fehl, hat die Mutante „überlebt“: Diesen Fehler würden unsere Tests nicht bemerken.
+
+Werkzeug: [mutmut](https://github.com/boxed/mutmut) 3.10.0 über das ganze `src`, einmalig und lokal (A27). Konfiguration in [pyproject.toml](../pyproject.toml), Aufruf `uv run --with mutmut==3.10.0 mutmut run`, Laufzeit etwa eine Minute.
+
+| Lauf | Mutanten | erkannt | Timeout | überlebt | davon `demo.py` | davon Fachcode | Mutation Score |
+|---|---|---|---|---|---|---|---|
+| vorher (Zyklus 19) | 1261 | 1012 | 1 | 248 | 124 | 124 | 80,3 % |
+| nachher (Zyklus 25) | 1263 | 1047 | 1 | 215 | 124 | 91 | 83,0 % |
+
+Der Timeout (eine Endlosschleife im Menü der Demo) zählt als erkannt. Die zwei zusätzlichen Mutanten im zweiten Lauf stammen aus der neuen Zeile in `FakeMelderegister`.
+
+Obwohl Zeilen- und Zweigabdeckung bei 100 % lagen, blieben also 248 eingebaute Fehler unbemerkt. Das LLM hat alle überlebenden Mutanten im Fachcode aus den Diffs (`mutmut show`) in Gruppen eingeteilt. Jede Gruppe haben wir am Code nachgeprüft:
+
+| Gruppe | vorher | nachher | Bewertung |
+|---|---|---|---|
+| Nur der Wortlaut einer Meldung ändert sich (`"XX…XX"`, Groß- und Kleinschreibung) | 85 | 74 | **abgelehnt.** Unsere Tests prüfen mit `match=` bewusst nur ein Stichwort, nicht den ganzen Satz (AGENTS.md). 11 davon (Großschreibung) erkennen die neuen `match=` nebenbei |
+| Echte Lücken in der Logik | 14 | 0 | **übernommen**, siehe T2–T6 |
+| Meldung oder Feldbezeichnung wird `None`, weil der Negativtest kein Stichwort prüft | 22 | 14 | 8 **übernommen** (T1, T2, T6). Die übrigen 14 sind **offen**: 26 von 84 `pytest.raises` im Projekt haben kein `match=`, entgegen AGENTS.md. Das ist eine technische Schuld für Aufgabe 3 |
+| Äquivalente Mutanten: Das Verhalten ändert sich nicht | 3 | 3 | **kein Test möglich.** `WahlberechtigungAdapter`: Ein Bürger ist genau dann verifiziert, wenn er eine `MeldeId` hat, darum ist `and` statt `or` dort gleichwertig. `Person.als_admin_anlegen`: `admin._verifiziert = True` liest niemand, weil `darf_abstimmen` zuerst die Rolle prüft. Die Zeile ist wirkungslos, das ist ein Kandidat für Aufgabe 3 |
+| `demo.py` | 124 | 124 | **abgelehnt.** 85 ändern Ausgabetexte, 24 Argumente von `print` oder `input`, 15 Beispieldaten oder sind gleichwertig (`secrets.token_bytes(None)` liefert ohnehin 32 Bytes, `break` statt `return` am Ende). Die Demo ist die Composition Root, ihre Texte sind keine Fachregeln. `demo.main` wird in Aufgabe 1 ohnehin umgebaut |
+
+Die echten Lücken als Testideen (T):
+
+| # | Lücke, die eine Mutante zeigte | Neuer oder geschärfter Test | Zyklus |
+|---|---|---|---|
+| T1 | Alle 8 Negativtests des `StimmabgabeService` prüften nur `pytest.raises(ValueError)`. Sie hätten auch bestanden, wenn eine **andere** Regel den Fehler wirft. Ausgerechnet im Core | `match=` mit dem Stichwort der verletzten Regel. Alle 8 blieben grün, keiner hatte bisher aus dem falschen Grund bestanden | 20 |
+| T2 | `WaehlerTokenService.erzeuge_token` mit `and` statt `or`: Ist nur **ein** Argument vom falschen Typ, entstünde still ein gültiges, aber falsches Token. Der alte Test vertauschte beide | beide Fälle mit genau einem falschen Argument | 21 |
+| T3 | `AuswertungsService.werte_aus` mit `<` statt `<=`: Hat **jede** Option Stimmen, würde das Ergebnis als „Stimmen für eine fremde Option“ abgelehnt. Kein Test hatte diesen Normalfall | Auswertung, bei der jede Option Stimmen hat | 22 |
+| T4 | `EinladungscodeService`: `break` statt `continue` blieb unbemerkt, weil nie geprüft wurde, ob **nach** einer übersprungenen Person noch jemand einen Code bekommt | zwei Tests prüfen jetzt auch die nachfolgende Person | 23 |
+| T5 | Beide Policies fragten das Melderegister mit `None` statt mit dem Stichtag ab, ohne dass ein Test fehlschlug: `FakeMelderegister` ignorierte den Stichtag. Der Test `…_zum_stichtag` prüfte ihn gar nicht | Das Double merkt sich die abgefragten Stichtage, zwei neue Tests | 24 |
+| T6 | Werte gingen unbemerkt verloren: die Adresse bei der Registrierung, die Beschreibung einer Abstimmung, Id, Name, E-Mail und Passwort beim Anlegen eines Admins. Für einen Admin mit leerem Namen gab es keinen Negativtest | Prüfungen auf die übernommenen Werte, ein neuer Negativtest, `match=` an zwei Tests | 25 |
+
+**LLM-Einsatz:** Das Aufgabenblatt verlangt Testideen und Edge Cases vom LLM. Statt das LLM frei nach Ideen zu fragen, haben wir es die überlebenden Mutanten auswerten lassen. So beruht jede Idee auf einem nachweisbaren Fehler, den die Tests nicht bemerkt hätten. Jede Mutante haben wir vor dem neuen Test mit `mutmut apply` eingespielt und gesehen, dass der neue Test an ihr scheitert und am unveränderten Code besteht. Für T5 hat das LLM zuerst erwogen, `FakeMelderegister` Wegzüge mit Datum simulieren zu lassen, und diesen Ansatz selbst verworfen: Damit hätte das Double eine Regel des externen Registers erfunden (AGENTS.md: keine erfundenen Regeln für Daten, die ein externes System besitzt). Das Double merkt sich stattdessen nur, wonach gefragt wurde.
+
 #### TDD-Zyklen
+
+Ab Zyklus 20 war der Code schon richtig, nur die Tests zu schwach. „Rot“ heißt hier: Der neue Test scheitert an der eingespielten Mutante. Nur Zyklus 24 war rot im üblichen Sinn, weil das Double eine neue Fähigkeit brauchte.
 
 | # | Rot | Grün | Stand |
 |---|---|---|---|
 | 19 | `branch = true` gesetzt: Gesamtabdeckung 99,91 %, `make check` scheitert an Zweig 174→178 in `demo.py` | toten Zweig durch `assert ergebnis is not None` ersetzt | 348/348 grün, 100 % Zeilen- und Zweigabdeckung |
+| 20 | T1: 8 Negativtests mit `match=`. Die 3 überlebenden Mutanten (Meldung `None`) lassen 5 davon scheitern | keine Codeänderung nötig, alle 8 grün | 348/348 grün |
+| 21 | T2: 2 Tests mit genau einem falschen Argument scheitern an der Mutante `and` statt `or` | keine Codeänderung nötig | 350/350 grün |
+| 22 | T3: Auswertung mit Stimmen für jede Option scheitert an der Mutante `<` statt `<=` | keine Codeänderung nötig | 351/351 grün |
+| 23 | T4: 2 geschärfte Tests scheitern je an einer Mutante `break` statt `continue` | keine Codeänderung nötig | 351/351 grün |
+| 24 | T5: 2 neue Tests scheitern mit `AttributeError`, `FakeMelderegister` hat kein `abgefragte_stichtage` | Das Double merkt sich jeden abgefragten Stichtag. Danach scheitern die Tests an beiden Mutanten `wahlberechtigte(None)` | 353/353 grün |
+| 25 | T6: geschärfte und 2 neue Tests scheitern an 11 Mutanten in `Person`, `RegistrierungsService`, `Abstimmung` und `AbstimmungService` | keine Codeänderung nötig | 355/355 grün, 100 % Zeilen- und Zweigabdeckung |
 
 ### 3. Technical Debt und Regelverletzungen mit LLM analysieren
 
@@ -141,6 +185,7 @@ Die Nummern setzen die Tabelle aus [Übung 4](Uebung4.md#abweichungen-von-der-vo
 |---|---|---|---|
 | A25 | Aufgabe 4: Oberfläche mit JavaFX (Desktop) oder JavaScript/HTML (Web) | Web-Oberfläche mit [Streamlit](https://streamlit.io/) in Python | Das Team hat mit Streamlit begonnen (`3f3dff6`). Die Oberfläche ruft die Services direkt im selben Prozess auf, eine eigene HTTP-Schnittstelle braucht es nicht, solange alles im Arbeitsspeicher liegt. mypy, pytest und import-linter prüfen sie wie das Backend. |
 | A26 | AGENTS.md: eine neue Prüfung kommt in `make check` **und** in die CI | SonarQube Cloud läuft nur in der CI, das Quality Gate blockiert nicht | Die Analyse braucht den Server von SonarQube Cloud und lässt sich lokal nicht ausführen. Solange das Gate nur in der CI wirkt, wäre es eine Prüfung, die man lokal nicht reproduzieren kann. Deshalb bleibt es vorerst informativ. |
+| A27 | AGENTS.md: ein neues Werkzeug kommt in `make check` **und** in die CI | mutmut läuft nur einmalig und lokal, ohne feste Abhängigkeit (`uv run --with mutmut==3.10.0`) | Das Ergebnis braucht eine Einordnung von Hand: Äquivalente Mutanten und geänderte Meldungstexte überleben zu Recht. Als automatische Prüfung gäbe es dauernd Fehlalarme. Festgelegt in E32 („einmalig“) |
 
 ---
 

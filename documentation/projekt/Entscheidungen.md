@@ -237,10 +237,11 @@ Festgelegt vor Beginn von Übung 5. Begründungen und Abweichungen (A25 ff.) ste
 | E30 | Die Oberfläche bietet nur Funktionen für Bürgerinnen und Bürger. Abstimmungen kommen aus Beispieldaten, Ergebnisse werden sofort veröffentlicht | `entworfen, nicht gebaut` | – | [Übung 5][u5fest] |
 | E31 | Fachsprache aus Übung 3 auch in der Oberfläche, keine Kategorie, „Bürgerstimme“ nur als Produktname (beantwortet F6) | `entworfen, nicht gebaut` | – | [Übung 5][u5fest] |
 | E32a | Zweigabdeckung dauerhaft erzwingen | `umgesetzt (nur uebung5)` | uebung5 | [Übung 5][u5cov] |
-| E32b | Einmalig Mutationstests | `entworfen, nicht gebaut` | – | [Übung 5][u5fest] |
+| E32b | Einmalig Mutationstests (mutmut, A27) | `umgesetzt (nur uebung5)` | uebung5 | [Übung 5][u5mut] |
 
 [u5fest]: ../Uebung5.md#festlegungen-vor-beginn
 [u5cov]: ../Uebung5.md#zweigabdeckung
+[u5mut]: ../Uebung5.md#mutationstests
 
 [u2ci]: ../Uebung2.md#1-einführung-in-cicd
 [u2dep]: ../Uebung2.md#4-deployment-konzepte
