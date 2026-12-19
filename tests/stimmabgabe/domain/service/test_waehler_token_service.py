@@ -68,6 +68,21 @@ def test_vertauschte_argumente_werfen_type_error(service: WaehlerTokenService) -
 
 
 @pytest.mark.parametrize(
+    ("person_id", "abstimmung_id"),
+    [
+        pytest.param(PERSON, PersonId(ABSTIMMUNG.wert), id="abstimmung-falsch"),
+        pytest.param(AbstimmungId(PERSON.wert), ABSTIMMUNG, id="person-falsch"),
+    ],
+)
+def test_schon_ein_falsches_argument_wirft_type_error(
+    service: WaehlerTokenService, person_id: object, abstimmung_id: object
+) -> None:
+    # Gefunden mit Mutationstests (Übung 5): Mit "and" statt "or" entstünde still ein Token.
+    with pytest.raises(TypeError, match="erwartet"):
+        service.erzeuge_token(person_id, abstimmung_id)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
     "geheimnis",
     [
         pytest.param(b"", id="leer"),
