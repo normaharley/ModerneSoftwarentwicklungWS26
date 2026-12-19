@@ -37,11 +37,11 @@ class TestPerson:
 
     def test_admin_kann_nicht_ueber_code_verifiziert_werden(self) -> None:
         admin = Person.als_admin_anlegen("Admin", EmailAdresse("admin@evote.de"), "geheim123")
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="Admin"):
             admin.verifizieren(MeldeId("W-000123"), JETZT)
 
     def test_lehnt_leeren_namen_ab(self) -> None:
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="Name"):
             Person.registrieren("  ", self.email, "geheim123", self.adresse)
 
     def test_lehnt_adresse_ohne_hausnummer_ab(self) -> None:
@@ -96,3 +96,16 @@ def test_admin_braucht_weder_adresse_noch_einladungscode() -> None:
     admin = Person.als_admin_anlegen("Admin", EmailAdresse("admin@evote.de"), "geheim123")
     assert admin.adresse is None
     assert admin.melde_id is None
+
+
+def test_admin_anlegen_uebernimmt_name_email_und_passwort() -> None:
+    # Gefunden mit Mutationstests (Übung 5): Bisher prüfte kein Test diese Werte.
+    admin = Person.als_admin_anlegen("Admin", EmailAdresse("admin@evote.de"), "geheim123")
+    assert isinstance(admin.id, PersonId)
+    assert (admin.name, admin.email) == ("Admin", EmailAdresse("admin@evote.de"))
+    assert admin.passwort_pruefen("geheim123") is True
+
+
+def test_admin_mit_leerem_namen_wird_abgelehnt() -> None:
+    with pytest.raises(ValueError, match="Name"):
+        Person.als_admin_anlegen("  ", EmailAdresse("admin@evote.de"), "geheim123")

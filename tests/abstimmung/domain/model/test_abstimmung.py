@@ -44,6 +44,7 @@ def test_erstellen_legt_einen_entwurf_an() -> None:
     abstimmung = neue_abstimmung()
     assert abstimmung.status is Abstimmungsstatus.ENTWURF
     assert abstimmung.titel == "Soll ein neuer Park entstehen?"
+    assert abstimmung.beschreibung == "Beschreibung"
     assert [option.bezeichnung for option in abstimmung.optionen] == ["Ja", "Nein"]
     assert (abstimmung.stichtag, abstimmung.startzeit, abstimmung.endzeit) == (
         STICHTAG,

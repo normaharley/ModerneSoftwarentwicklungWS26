@@ -62,7 +62,7 @@ def service(protokoll: Protokoll) -> AbstimmungService:
 
 def erstelle(service: AbstimmungService) -> AbstimmungId:
     return service.erstelle_abstimmung(
-        "Soll ein neuer Park entstehen?", "", ["Ja", "Nein"], STICHTAG, START, ENDE
+        "Soll ein neuer Park entstehen?", "Am Stadtrand", ["Ja", "Nein"], STICHTAG, START, ENDE
     )
 
 
@@ -72,6 +72,7 @@ def test_erstelle_abstimmung_speichert_einen_entwurf(
     abstimmung = protokoll.finde_nach_id(erstelle(service))
     assert abstimmung is not None
     assert abstimmung.status is Abstimmungsstatus.ENTWURF
+    assert abstimmung.beschreibung == "Am Stadtrand"
     assert protokoll.events == []
 
 

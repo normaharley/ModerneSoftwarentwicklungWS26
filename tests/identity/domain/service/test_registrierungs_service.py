@@ -72,6 +72,7 @@ def test_registriere_speichert_eine_unverifizierte_person(
     person = personen.finde_nach_id(person_id)
     assert person is not None
     assert person.darf_abstimmen() is False
+    assert person.adresse == ADRESSE
 
 
 def test_eine_email_adresse_darf_nur_einmal_vorkommen(
