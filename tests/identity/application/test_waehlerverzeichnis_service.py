@@ -81,6 +81,14 @@ def test_erstellt_das_verzeichnis_aus_den_melde_ids_zum_stichtag(
     )
 
 
+def test_fragt_das_melderegister_zum_stichtag(
+    service: WaehlerverzeichnisService, melderegister: FakeMelderegister
+) -> None:
+    # Gefunden mit Mutationstests (Übung 5): Das Double ignorierte den Stichtag.
+    service.erstelle_verzeichnis(stichtag_erreicht(AbstimmungId.neu()))
+    assert melderegister.abgefragte_stichtage == [STICHTAG]
+
+
 def test_veroeffentlicht_waehlerverzeichnis_erstellt(
     service: WaehlerverzeichnisService, publisher: FakePublisher
 ) -> None:

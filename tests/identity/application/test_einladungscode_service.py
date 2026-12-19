@@ -54,8 +54,9 @@ class Umgebung:
                 ABSTIMMUNG, STICHTAG, [eintrag.melde_id for eintrag in im_verzeichnis], JETZT
             )
         )
+        self.melderegister = FakeMelderegister(gemeldet)
         self.service = EinladungscodeService(
-            FakeMelderegister(gemeldet), verzeichnisse, self.personen, self.codes
+            self.melderegister, verzeichnisse, self.personen, self.codes
         )
 
     def code_von(self, eintrag: Meldeeintrag) -> list[Einladungscode]:
@@ -73,6 +74,12 @@ def test_jede_gemeldete_person_ohne_konto_bekommt_einen_code(umgebung: Umgebung)
     assert neue == [code_anna.id, code_ben.id]
     assert (code_anna.adresse, code_anna.ablaufdatum) == (ANNA.adresse, ABLAUF)
     assert code_ben.adresse == BEN.adresse
+
+
+def test_fragt_das_melderegister_zum_stichtag_des_verzeichnisses(umgebung: Umgebung) -> None:
+    # Gefunden mit Mutationstests (Übung 5): Das Double ignorierte den Stichtag.
+    umgebung.service.generiere_codes_fuer_neue(EVENT, ABLAUF)
+    assert umgebung.melderegister.abgefragte_stichtage == [STICHTAG]
 
 
 def test_verifiziertes_konto_bekommt_keinen_code(umgebung: Umgebung) -> None:
