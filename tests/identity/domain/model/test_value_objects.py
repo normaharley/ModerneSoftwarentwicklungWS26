@@ -80,7 +80,7 @@ def test_email_gleich_und_gleicher_hash_unabhaengig_von_gross_klein() -> None:
     ],
 )
 def test_email_ungueltig_wirft_value_error(eingabe: str) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="E-Mail-Adresse ist ungültig"):
         EmailAdresse(eingabe)
 
 
@@ -141,7 +141,7 @@ def test_adresse_grenzfaelle_gueltig(feld: str, wert: str) -> None:
     ],
 )
 def test_adresse_leeres_feld_wirft_value_error(feld: str, leer: str) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=f"{feld} ist ungültig"):
         adresse(**{feld: leer})
 
 
@@ -162,7 +162,7 @@ def test_adresse_leeres_feld_wirft_value_error(feld: str, leer: str) -> None:
     ],
 )
 def test_adresse_ungueltige_plz_wirft_value_error(plz: str) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="plz ist ungültig"):
         adresse(plz=plz)
 
 
@@ -205,7 +205,7 @@ def test_einladungscode_jedes_erlaubte_zeichen(zeichen: str) -> None:
 
 @pytest.mark.parametrize("zeichen", list("ILOU-_ *ä"))
 def test_einladungscode_verbotenes_zeichen_wirft_value_error(zeichen: str) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Einladungscode ist ungültig"):
         EinladungscodeWert("7K3QX9M2HZ4" + zeichen)
 
 
@@ -223,7 +223,7 @@ def test_einladungscode_verbotenes_zeichen_wirft_value_error(zeichen: str) -> No
     ],
 )
 def test_einladungscode_ungueltig_wirft_value_error(eingabe: str) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Einladungscode ist ungültig"):
         EinladungscodeWert(eingabe)
 
 
@@ -282,7 +282,7 @@ def test_melde_id_wird_unveraendert_uebernommen(eingabe: str) -> None:
     ],
 )
 def test_melde_id_leer_wirft_value_error(leer: str) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="MeldeId ist ungültig"):
         MeldeId(leer)
 
 
@@ -343,7 +343,7 @@ def test_passwort_hash_erscheint_nicht_im_repr() -> None:
 
 
 def test_leeres_passwort_wird_abgelehnt() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Passwort darf nicht leer"):
         PasswortHash.aus_klartext("")
 
 
@@ -356,7 +356,7 @@ def test_leeres_passwort_wird_abgelehnt() -> None:
     ],
 )
 def test_passwort_hash_lehnt_ungueltiges_format_ab(wert: str) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Passwort-Hash hat ein ungültiges Format"):
         PasswortHash(wert)
 
 

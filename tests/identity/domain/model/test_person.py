@@ -45,7 +45,7 @@ class TestPerson:
             Person.registrieren("  ", self.email, "geheim123", self.adresse)
 
     def test_lehnt_adresse_ohne_hausnummer_ab(self) -> None:
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="hausnummer ist ungültig"):
             Adresse("Musterstraße", "", "10115", "Berlin")
 
 

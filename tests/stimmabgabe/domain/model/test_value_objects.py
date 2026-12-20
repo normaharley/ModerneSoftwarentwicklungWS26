@@ -31,7 +31,7 @@ def test_stimmzettel_id_ist_nicht_gleich_anderen_ids() -> None:
 
 
 def test_stimmzettel_id_wert_muss_uuid_sein() -> None:
-    with pytest.raises(TypeError):
+    with pytest.raises(TypeError, match="erwartet eine UUID"):
         StimmzettelId(str(uuid4()))  # type: ignore[arg-type]
 
 
@@ -62,7 +62,7 @@ def test_stimmen_sind_gleich_nach_option() -> None:
     ],
 )
 def test_stimme_akzeptiert_nur_option_id(falsche_id: object) -> None:
-    with pytest.raises(TypeError):
+    with pytest.raises(TypeError, match="erwartet eine OptionId"):
         Stimme(falsche_id)  # type: ignore[arg-type]
 
 
@@ -104,7 +104,7 @@ def test_waehler_token_gueltig(eingabe: str) -> None:
     ],
 )
 def test_waehler_token_ungueltig_wirft_value_error(eingabe: str) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="WaehlerToken ist ungültig"):
         WaehlerToken(eingabe)
 
 

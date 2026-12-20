@@ -207,7 +207,7 @@ def test_nur_eine_aktive_abstimmung_kann_beendet_werden() -> None:
 def test_status_wechselt_nie_zurueck() -> None:
     abstimmung = aktive_abstimmung()
     abstimmung.beenden(ENDE)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="im Entwurf"):
         abstimmung.starten(ENDE)
 
 

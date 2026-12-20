@@ -63,7 +63,7 @@ def test_token_enthaelt_die_person_id_nicht(service: WaehlerTokenService) -> Non
 
 def test_vertauschte_argumente_werfen_type_error(service: WaehlerTokenService) -> None:
     # Ohne Typprüfung entstünde still ein gültiges, aber falsches Token
-    with pytest.raises(TypeError):
+    with pytest.raises(TypeError, match="erwartet"):
         service.erzeuge_token(ABSTIMMUNG, PERSON)  # type: ignore[arg-type]
 
 
@@ -91,12 +91,12 @@ def test_schon_ein_falsches_argument_wirft_type_error(
 )
 def test_zu_kurzes_geheimnis_wirft_value_error(geheimnis: bytes) -> None:
     # 32 Bytes = Ausgabelänge von SHA-256, Empfehlung für HMAC-Schlüssel
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="mindestens 32 Bytes"):
         WaehlerTokenService(geheimnis)
 
 
 def test_geheimnis_als_text_wirft_type_error() -> None:
-    with pytest.raises(TypeError):
+    with pytest.raises(TypeError, match="vom Typ bytes"):
         WaehlerTokenService("k" * 32)  # type: ignore[arg-type]
 
 

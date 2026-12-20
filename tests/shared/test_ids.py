@@ -48,7 +48,7 @@ def test_ids_verschiedener_typen_sind_nie_gleich() -> None:
 )
 def test_wert_muss_uuid_sein(id_typ: type[EntitaetsId], wert: object) -> None:
     # Falscher Typ -> TypeError, wie bei den Value Objects (Übung 4, A4)
-    with pytest.raises(TypeError):
+    with pytest.raises(TypeError, match="erwartet eine UUID"):
         id_typ(wert)  # type: ignore[arg-type]
 
 

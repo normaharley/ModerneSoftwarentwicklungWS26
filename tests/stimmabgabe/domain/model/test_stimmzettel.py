@@ -72,18 +72,18 @@ def test_aendern_ersetzt_die_stimme(abstand: timedelta) -> None:
 def test_aendern_vor_der_abgabe_wirft_value_error() -> None:
     # Invariante: geaendert_am liegt nicht vor abgegeben_am
     zettel = neuer_zettel()
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="nicht vor der Abgabe"):
         zettel.aendern(Stimme(OptionId.neu()), JETZT - timedelta(seconds=1))
     assert (zettel.stimme, zettel.geaendert_am) == (STIMME, None)
 
 
 def test_abgeben_ohne_zeitzone_wirft_value_error() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Zeitzone"):
         Stimmzettel.abgeben(ABSTIMMUNG, TOKEN, STIMME, JETZT.replace(tzinfo=None))
 
 
 def test_aendern_ohne_zeitzone_wirft_value_error() -> None:
     # Ohne Prüfung: TypeError "can't compare offset-naive and offset-aware datetimes"
     zettel = neuer_zettel()
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Zeitzone"):
         zettel.aendern(Stimme(OptionId.neu()), JETZT.replace(tzinfo=None))

@@ -38,10 +38,10 @@ def test_melde_an_liefert_die_person_id(service: PersonService) -> None:
 
 
 def test_falsches_passwort_wird_abgelehnt(service: PersonService) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="oder Passwort ist falsch"):
         service.melde_an(EMAIL, "geheim124")
 
 
 def test_unbekannte_email_adresse_wird_abgelehnt(service: PersonService) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="oder Passwort ist falsch"):
         service.melde_an(EmailAdresse("ben@beispiel.de"), "geheim123")
