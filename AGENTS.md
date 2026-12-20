@@ -187,7 +187,7 @@ Mark deliberate simplifications where they live: `# shortcut: <what>, <its limit
 - Module docstring: `"""TDD-Tests für ..."""`.
 - Test names are German phrases describing behaviour: `test_lehnt_leeren_titel_ab`, `test_pro_abstimmung_hoechstens_ein_verzeichnis`.
 - Fixed times are module constants (`STICHTAG = datetime(2026, 12, 1, tzinfo=UTC)`). Builder helpers with defaults (`neue_abstimmung(titel=...)`) let each test state only what matters to it.
-- Errors: `pytest.raises(ValueError, match="<Stichwort>")`. Input variants: `pytest.mark.parametrize`.
+- Errors: `pytest.raises(ValueError, match="<Stichwort>")`. For value objects the keyword includes the field name (`"plz ist ungültig"`). Errors Python raises itself (`AttributeError` on immutability, a natural `TypeError`) take no `match=`: their wording isn't ours (Übung 5, T7). Input variants: `pytest.mark.parametrize`.
 - **Test doubles are hand-written fakes** that satisfy the `Protocol`, so mypy checks them. By default they allow everything; each negative test switches off exactly one condition. No `unittest.mock`. `monkeypatch` only at the edges for input and randomness (`test_demo.py`).
 - Use the real in-memory repository rather than a fake one.
 - Cover per unit: happy path, edge cases, negative tests, and for value objects equality, hash and immutability.

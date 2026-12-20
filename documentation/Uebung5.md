@@ -122,19 +122,20 @@ Werkzeug: [mutmut](https://github.com/boxed/mutmut) 3.10.0 über das ganze `src`
 | Lauf | Mutanten | erkannt | Timeout | überlebt | davon `demo.py` | davon Fachcode | Mutation Score |
 |---|---|---|---|---|---|---|---|
 | vorher (Zyklus 19) | 1261 | 1012 | 1 | 248 | 124 | 124 | 80,3 % |
-| nachher (Zyklus 25) | 1263 | 1047 | 1 | 215 | 124 | 91 | 83,0 % |
+| nach Zyklus 25 | 1263 | 1047 | 1 | 215 | 124 | 91 | 83,0 % |
+| nach Zyklus 26 | 1263 | 1082 | 1 | 180 | 124 | 56 | 85,7 % |
 
 Der Timeout (eine Endlosschleife im Menü der Demo) zählt als erkannt. Die zwei zusätzlichen Mutanten im zweiten Lauf stammen aus der neuen Zeile in `FakeMelderegister`.
 
-Obwohl Zeilen- und Zweigabdeckung bei 100 % lagen, blieben also 248 eingebaute Fehler unbemerkt. Das LLM hat alle überlebenden Mutanten im Fachcode aus den Diffs (`mutmut show`) in Gruppen eingeteilt. Jede Gruppe haben wir am Code nachgeprüft:
+Obwohl Zeilen- und Zweigabdeckung bei 100 % lagen, blieben anfangs also 248 eingebaute Fehler unbemerkt. Nach den Zyklen 20–26 überleben im Fachcode nur noch geänderte Meldungstexte und 3 äquivalente Mutanten. Das LLM hat alle überlebenden Mutanten im Fachcode aus den Diffs (`mutmut show`) in Gruppen eingeteilt. Jede Gruppe haben wir am Code nachgeprüft:
 
-| Gruppe | vorher | nachher | Bewertung |
-|---|---|---|---|
-| Nur der Wortlaut einer Meldung ändert sich (`"XX…XX"`, Groß- und Kleinschreibung) | 85 | 74 | **abgelehnt.** Unsere Tests prüfen mit `match=` bewusst nur ein Stichwort, nicht den ganzen Satz (AGENTS.md). 11 davon (Großschreibung) erkennen die neuen `match=` nebenbei |
-| Echte Lücken in der Logik | 14 | 0 | **übernommen**, siehe T2–T6 |
-| Meldung oder Feldbezeichnung wird `None`, weil der Negativtest kein Stichwort prüft | 22 | 14 | 8 **übernommen** (T1, T2, T6). Die übrigen 14 sind **offen**: 26 von 84 `pytest.raises` im Projekt haben kein `match=`, entgegen AGENTS.md. Das ist eine technische Schuld für Aufgabe 3 |
-| Äquivalente Mutanten: Das Verhalten ändert sich nicht | 3 | 3 | **kein Test möglich.** `WahlberechtigungAdapter`: Ein Bürger ist genau dann verifiziert, wenn er eine `MeldeId` hat, darum ist `and` statt `or` dort gleichwertig. `Person.als_admin_anlegen`: `admin._verifiziert = True` liest niemand, weil `darf_abstimmen` zuerst die Rolle prüft. Die Zeile ist wirkungslos, das ist ein Kandidat für Aufgabe 3 |
-| `demo.py` | 124 | 124 | **abgelehnt.** 85 ändern Ausgabetexte, 24 Argumente von `print` oder `input`, 15 Beispieldaten oder sind gleichwertig (`secrets.token_bytes(None)` liefert ohnehin 32 Bytes, `break` statt `return` am Ende). Die Demo ist die Composition Root, ihre Texte sind keine Fachregeln. `demo.main` wird in Aufgabe 1 ohnehin umgebaut |
+| Gruppe | vorher | nach Z. 25 | nach Z. 26 | Bewertung |
+|---|---|---|---|---|
+| Nur der Wortlaut einer Meldung ändert sich (`"XX…XX"`, Groß- und Kleinschreibung) | 85 | 74 | 53 | **abgelehnt.** Unsere Tests prüfen mit `match=` bewusst nur ein Stichwort, nicht den ganzen Satz (AGENTS.md). 32 davon (Großschreibung) erkennen die neuen `match=` nebenbei |
+| Echte Lücken in der Logik | 14 | 0 | 0 | **übernommen**, siehe T2–T6 |
+| Meldung oder Feldbezeichnung wird `None`, weil der Negativtest kein Stichwort prüft | 22 | 14 | 0 | **übernommen**, siehe T1, T2, T6 und T7 |
+| Äquivalente Mutanten: Das Verhalten ändert sich nicht | 3 | 3 | 3 | **kein Test möglich.** `WahlberechtigungAdapter`: Ein Bürger ist genau dann verifiziert, wenn er eine `MeldeId` hat, darum ist `and` statt `or` dort gleichwertig. `Person.als_admin_anlegen`: `admin._verifiziert = True` liest niemand, weil `darf_abstimmen` zuerst die Rolle prüft. Die Zeile ist wirkungslos, das ist ein Kandidat für Aufgabe 3 |
+| `demo.py` | 124 | 124 | 124 | **abgelehnt.** 85 ändern Ausgabetexte, 24 Argumente von `print` oder `input`, 15 Beispieldaten oder sind gleichwertig (`secrets.token_bytes(None)` liefert ohnehin 32 Bytes, `break` statt `return` am Ende). Die Demo ist die Composition Root, ihre Texte sind keine Fachregeln. `demo.main` wird in Aufgabe 1 ohnehin umgebaut |
 
 Die echten Lücken als Testideen (T):
 
@@ -146,6 +147,7 @@ Die echten Lücken als Testideen (T):
 | T4 | `EinladungscodeService`: `break` statt `continue` blieb unbemerkt, weil nie geprüft wurde, ob **nach** einer übersprungenen Person noch jemand einen Code bekommt | zwei Tests prüfen jetzt auch die nachfolgende Person | 23 |
 | T5 | Beide Policies fragten das Melderegister mit `None` statt mit dem Stichtag ab, ohne dass ein Test fehlschlug: `FakeMelderegister` ignorierte den Stichtag. Der Test `…_zum_stichtag` prüfte ihn gar nicht | Das Double merkt sich die abgefragten Stichtage, zwei neue Tests | 24 |
 | T6 | Werte gingen unbemerkt verloren: die Adresse bei der Registrierung, die Beschreibung einer Abstimmung, Id, Name, E-Mail und Passwort beim Anlegen eines Admins. Für einen Admin mit leerem Namen gab es keinen Negativtest | Prüfungen auf die übernommenen Werte, ein neuer Negativtest, `match=` an zwei Tests | 25 |
+| T7 | 26 von 84 `pytest.raises` im Projekt hatten kein `match=`, entgegen AGENTS.md. Wird die Meldung oder die Feldbezeichnung `None`, bemerkte das kein Test (14 Mutanten) | 22 Tests prüfen jetzt ein Stichwort, bei Value Objects samt Feldbezeichnung (`"plz ist ungültig"`). Die beiden Anmeldetests prüfen denselben Text für unbekannte E-Mail-Adresse und falsches Passwort, so lässt sich nicht herausfinden, wer registriert ist. 4 Tests bleiben bewusst ohne `match=`: Ihren Fehler wirft Python selbst (`AttributeError` bei Unveränderlichkeit, natürlicher `TypeError` nach A4), der Wortlaut ist nicht unserer und kann sich mit der Python-Version ändern | 26 |
 
 **LLM-Einsatz:** Das Aufgabenblatt verlangt Testideen und Edge Cases vom LLM. Statt das LLM frei nach Ideen zu fragen, haben wir es die überlebenden Mutanten auswerten lassen. So beruht jede Idee auf einem nachweisbaren Fehler, den die Tests nicht bemerkt hätten. Jede Mutante haben wir vor dem neuen Test mit `mutmut apply` eingespielt und gesehen, dass der neue Test an ihr scheitert und am unveränderten Code besteht. Für T5 hat das LLM zuerst erwogen, `FakeMelderegister` Wegzüge mit Datum simulieren zu lassen, und diesen Ansatz selbst verworfen: Damit hätte das Double eine Regel des externen Registers erfunden (AGENTS.md: keine erfundenen Regeln für Daten, die ein externes System besitzt). Das Double merkt sich stattdessen nur, wonach gefragt wurde.
 
@@ -162,6 +164,7 @@ Ab Zyklus 20 war der Code schon richtig, nur die Tests zu schwach. „Rot“ hei
 | 23 | T4: 2 geschärfte Tests scheitern je an einer Mutante `break` statt `continue` | keine Codeänderung nötig | 351/351 grün |
 | 24 | T5: 2 neue Tests scheitern mit `AttributeError`, `FakeMelderegister` hat kein `abgefragte_stichtage` | Das Double merkt sich jeden abgefragten Stichtag. Danach scheitern die Tests an beiden Mutanten `wahlberechtigte(None)` | 353/353 grün |
 | 25 | T6: geschärfte und 2 neue Tests scheitern an 11 Mutanten in `Person`, `RegistrierungsService`, `Abstimmung` und `AbstimmungService` | keine Codeänderung nötig | 355/355 grün, 100 % Zeilen- und Zweigabdeckung |
+| 26 | T7: 22 Negativtests mit Stichwort. Geprüft mit einem vollständigen mutmut-Lauf: Alle 14 Mutanten mit `None` als Meldung oder Feldbezeichnung werden erkannt, keiner überlebt neu | keine Codeänderung nötig, alle 22 grün | 355/355 grün, Mutation Score 85,7 % |
 
 ### 3. Technical Debt und Regelverletzungen mit LLM analysieren
 
