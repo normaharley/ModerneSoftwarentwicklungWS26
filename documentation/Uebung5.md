@@ -77,6 +77,8 @@ SonarQube Cloud analysiert den Code nach jedem Push in der CI. So stimmen die Me
 
 Einrichtung durch das Team (braucht Admin-Rechte am Repository, der Free-Plan setzt ein öffentliches Repository voraus): In SonarQube Cloud das GitHub-Repository importieren, „Automatic Analysis“ abschalten, einen Token erzeugen und als Repository-Secret `SONAR_TOKEN` hinterlegen.
 
+**Stand:** Der Besitzer des Repositories kann SonarQube Cloud derzeit nicht einrichten, der Job `sonar` wird deshalb übersprungen. Damit Aufgabe 1 nicht wartet, messen wir mit lokalen Werkzeugen (A28). Das Aufgabenblatt nennt SonarQube nur als Beispiel. Die Sonar-Werte tragen wir nach, sobald der Scan läuft.
+
 #### Ergänzende Messung mit Ruff (vorher)
 
 Sonar meldet die Parameteranzahl nur als Regelverstoß oberhalb einer Schwelle, nicht als Wert pro Methode. Deshalb haben wir beides zusätzlich mit Ruff gemessen, das das Projekt ohnehin nutzt. Die Schwellen haben wir dafür bewusst niedrig gesetzt, damit jede auffällige Funktion erscheint: `C901` (zyklomatische Komplexität) mit `max-complexity=2` und `PLR0913` (Parameter ohne `self`) mit `max-args=3`. Stand: 348 Tests, alle Funktionen in `src`.
@@ -100,6 +102,75 @@ Sonar meldet die Parameteranzahl nur als Regelverstoß oberhalb einer Schwelle, 
 | `Person.registrieren`, `Waehlerverzeichnis.erstellen`, `Stimmzettel.abgeben`, `EinladungscodeService.__init__` | 1 | 4 |
 
 Alle übrigen Funktionen haben eine Komplexität von höchstens 3 und höchstens 3 Parameter. Auffällig ist nur `demo.main`: Die Funktion ist mehr als doppelt so komplex wie die nächste, weil sie Verdrahtung, Menü und alle neun Menüpunkte in einer Schleife vereint. Die vielen Parameter stehen fast nur an Konstruktoren und Fabrikmethoden von Aggregates, die alle Attribute auf einmal entgegennehmen müssen.
+
+#### Lokale Messung ohne Sonar (vorher)
+
+Alle Werkzeuge laufen einmalig über `uv run --with` und werden wie mutmut (A27) keine feste Abhängigkeit. Stand: 355 Tests, nach Zyklus 26.
+
+| Werkzeug | misst | Aufruf |
+|---|---|---|
+| radon 6.0.1 | zyklomatische Komplexität pro Funktion, Wartbarkeitsindex pro Datei, Codezeilen | `uv run --with radon==6.0.1 radon cc -s -a src`, ebenso `radon mi -s src` und `radon raw -s src` |
+| flake8-cognitive-complexity 0.1.0 | kognitive Komplexität pro Funktion, nach dem Verfahren von SonarSource. Sonar meldet eine Funktion ab 15 (Regel S3776) | `uv run --with flake8==7.3.0 --with flake8-cognitive-complexity==0.1.0 flake8 --select CCR --max-cognitive-complexity 4 src` |
+| pylint 4.2.1 | öffentliche Methoden und Attribute pro Klasse. Mit der Schwelle 0 erscheint jede Klasse | `uv run --with pylint==4.2.1 pylint src --disable=all --enable=too-many-public-methods,too-many-instance-attributes --max-public-methods=0 --max-attributes=0` |
+
+**Überblick:** 1259 Codezeilen in `src`, 220 Funktionen, Methoden und Klassen, durchschnittliche zyklomatische Komplexität 1,8. Nur zwei Funktionen liegen über der Note A von radon (Komplexität bis 5): `demo.main` mit 20 und `AbstimmungService.pruefe_zeitplan` mit 8. radon zählt anders als Ruff auch `assert` mit, daher 20 statt 18. Der Wartbarkeitsindex liegt für jede Datei in der besten Klasse A (ab 20), am niedrigsten bei `abstimmung.py` (31,9), `demo.py` (44,0) und `person.py` (44,3).
+
+**Kognitive Komplexität** (alle Funktionen über 4):
+
+| Funktion | kognitiv | zyklomatisch (radon) |
+|---|---|---|
+| `demo.main` | **28** | 20 |
+| `AbstimmungService.pruefe_zeitplan` | 10 | 8 |
+| `EinladungscodeService.generiere_codes_fuer_neue` | 6 | 5 |
+
+**Methoden und Attribute pro Klasse** (alle Klassen mit mindestens 5 Methoden). pylint zählt Properties als öffentliche Methoden. Deshalb hat das LLM die Methoden mit einem kurzen Skript nach Art aufgeteilt:
+
+| Klasse | Methoden (mit `__init__`) | davon Properties | Fabriken | übrige öffentliche | Attribute |
+|---|---|---|---|---|---|
+| `Abstimmung` | 17 | 9 | 1 | 6 | 10 |
+| `Person` | 12 | 5 | 2 | 4 | 9 |
+| `Einladungscode` | 11 | 7 | 1 | 2 | 6 |
+| `Waehlerverzeichnis` | 9 | 5 | 1 | 2 | 6 |
+| `Stimmzettel` | 6 | 2 | 1 | 2 | 7 |
+| `StimmabgabeService` | 6 | 0 | 0 | 4 (dazu 1 private) | 4 |
+
+Die großen Zahlen bei den Aggregates kommen von den Properties: Lesen geht nur über `@property` ([AGENTS.md](../AGENTS.md)), jedes Attribut bringt also eine Methode mit. Keine Klasse hat mehr als 6 öffentliche Methoden mit Verhalten.
+
+#### Vorschläge des LLM (M1–M5)
+
+Das LLM hat aus den Messwerten Vorschläge abgeleitet. Wir haben jeden mit dem Code und den Entscheidungen aus Übung 3 und 4 abgeglichen.
+
+| # | Befund | Vorschlag des LLM | Entscheidung |
+|---|---|---|---|
+| M1 | `demo.main`: Komplexität 20, kognitiv 28, rund 120 Zeilen. Verdrahtung, Beispieldaten und alle neun Menüpunkte stehen in einer Schleife | Verdrahtung in eine Funktion `verdrahte()`, das Menü in eine Klasse `Menue` mit einer Methode pro Menüpunkt, Auswahl über ein Dictionary statt `if`/`elif`. Die Prüfung „angemeldet?“ (dreimal) und die Abfrage der Option (zweimal) sollen nur noch einmal im Code stehen | **übernommen**, siehe unten. `verdrahte()` kann später auch die Oberfläche nutzen (Aufgabe 4) |
+| M2 | `Abstimmung.__init__` hat 7 Parameter, `erstellen` und `erstelle_abstimmung` je 6 | Value Object `Zeitraum(startzeit, endzeit)`, das „Start vor Ende“ selbst prüft | **offen, entscheidet das Team.** Übung 3 sieht `erstelleAbstimmung(…, stichtag, zeitraum)` genau so vor, mit A20 sind wir bewusst davon abgewichen. Wer den Vorschlag umsetzt, nimmt A20 zurück und ändert vier Signaturen samt Tests |
+| M3 | `Abstimmung` hat 17 Methoden und 10 Attribute, so viele wie keine andere Klasse | Klasse aufteilen, etwa in Inhalt und Zeitplan | **abgelehnt**: 9 der 17 Methoden sind Properties. Die 6 übrigen sind die Schritte des Lebenszyklus, deren Invarianten eine Root schützen muss (Übung 3, Kap. 4). Aufgeteilt gäbe es zwei Aggregates, die zusammen konsistent bleiben müssten |
+| M4 | `AbstimmungService.pruefe_zeitplan`: Komplexität 7 (Ruff) bzw. 8 (radon), kognitiv 10 | je eine Hilfsmethode für Entwürfe und für aktive Abstimmungen | **abgelehnt**: liegt unter der Sonar-Schwelle von 15. Die Reihenfolge Stichtag, Start, Ende ist selbst eine Regel: Ein verspäteter Lauf führt alle drei Schritte nacheinander aus (`test_verspaeteter_lauf_fuehrt_jeden_schritt_einzeln_aus`). In einer Methode sieht man diese Reihenfolge auf einen Blick |
+| M5 | Konstruktoren mit vielen Parametern: `Person` 6, `Einladungscode`, `Stimmzettel` und `Waehlerverzeichnis` je 5 | Parameter-Objekt oder Builder | **abgelehnt**: Der Konstruktor nimmt alle Attribute und prüft alle Invarianten. Angelegt wird über die Fabrikmethoden (`registrieren`, `generieren`, `abgeben`, `erstellen`) mit höchstens 4 Parametern. Ein Builder wäre ein zweiter Weg, Aggregates anzulegen, und vereinfacht keine Regel |
+
+#### Umbau von `demo.main` (M1)
+
+Reines Refactoring ohne neue Tests: Die drei Tests in `test_demo.py` treiben die Demo über Ein- und Ausgabe. Sie blieben unverändert grün (355/355, 100 % Zeilen- und Zweigabdeckung).
+
+- `verdrahte(melderegister, codes_gueltig_bis)` erzeugt Repositories, Services und Adapter und abonniert die Handler. Sie gibt eine `Anwendung` zurück, die nur enthält, was das Menü braucht.
+- `Menue` hat eine Methode pro Menüpunkt. `_nur_angemeldet` und `_mit_option` umschließen die Punkte 3, 5 und 6. So stehen die Prüfung „angemeldet?“ und die Abfrage der Option je nur einmal im Code.
+- `main` legt nur noch das Beispiel an und führt die Schleife.
+
+Nachgeprüft mit einem Skript außerhalb des Repositories: Die alte und die neue Demo geben bei fünf Eingabefolgen dieselbe Ausgabe aus, Zeichen für Zeichen, Eingabeaufforderungen eingeschlossen. Die Folgen enthalten auch Fehlerfälle wie doppelte Registrierung, doppelte Stimmabgabe und eine Änderung ohne vorherige Stimme.
+
+#### Messung nach dem Umbau (nachher)
+
+| Messwert | vorher | nachher |
+|---|---|---|
+| `demo.main`, zyklomatisch (radon / Ruff) | 20 / 18 | 5 / 4 |
+| `demo.main`, kognitiv | 28 | 5 |
+| komplexeste Funktion im Projekt | `demo.main` (20) | `pruefe_zeitplan` (8) |
+| Funktionen über der Sonar-Schwelle (kognitiv über 15) | 1 | 0 |
+| Durchschnitt zyklomatisch (radon) | 1,84 bei 220 Blöcken | 1,74 bei 237 Blöcken |
+| Wartbarkeitsindex `demo.py` | 44,0 | 43,6 |
+| Klassen mit den meisten Methoden | `Abstimmung` (17) | `Abstimmung` (17), danach `Menue` (14) |
+
+Die Komplexität ist nicht verschwunden, sondern auf 14 kleine Methoden verteilt. Keine davon hat eine Komplexität über 3. Der Wartbarkeitsindex hat sich kaum bewegt, weil er die ganze Datei bewertet: Die Summe der Komplexität steigt sogar leicht (21 → 24, jede Methode zählt mindestens 1), die Codezeilen wachsen (125 → 173), nur das Halstead-Volumen sinkt (303 → 170). Eine einzelne Metrik belegt also keine Verbesserung. Dass `main` leichter zu lesen ist, zeigen erst die kognitive Komplexität und die kurzen Methoden.
 
 ### 2. Test Coverage erweitern und Code Coverage verbessern
 
@@ -189,6 +260,7 @@ Die Nummern setzen die Tabelle aus [Übung 4](Uebung4.md#abweichungen-von-der-vo
 | A25 | Aufgabe 4: Oberfläche mit JavaFX (Desktop) oder JavaScript/HTML (Web) | Web-Oberfläche mit [Streamlit](https://streamlit.io/) in Python | Das Team hat mit Streamlit begonnen (`3f3dff6`). Die Oberfläche ruft die Services direkt im selben Prozess auf, eine eigene HTTP-Schnittstelle braucht es nicht, solange alles im Arbeitsspeicher liegt. mypy, pytest und import-linter prüfen sie wie das Backend. |
 | A26 | AGENTS.md: eine neue Prüfung kommt in `make check` **und** in die CI | SonarQube Cloud läuft nur in der CI, das Quality Gate blockiert nicht | Die Analyse braucht den Server von SonarQube Cloud und lässt sich lokal nicht ausführen. Solange das Gate nur in der CI wirkt, wäre es eine Prüfung, die man lokal nicht reproduzieren kann. Deshalb bleibt es vorerst informativ. |
 | A27 | AGENTS.md: ein neues Werkzeug kommt in `make check` **und** in die CI | mutmut läuft nur einmalig und lokal, ohne feste Abhängigkeit (`uv run --with mutmut==3.10.0`) | Das Ergebnis braucht eine Einordnung von Hand: Äquivalente Mutanten und geänderte Meldungstexte überleben zu Recht. Als automatische Prüfung gäbe es dauernd Fehlalarme. Festgelegt in E32 („einmalig“) |
+| A28 | Festlegung vor Beginn: Metriken für Aufgaben 1 und 3 aus SonarQube Cloud | Vorerst lokal gemessen mit radon, flake8-cognitive-complexity, pylint und Ruff, einmalig über `uv run --with` ohne feste Abhängigkeit. Sonar bleibt in der CI eingerichtet | SonarQube Cloud kann nur der Besitzer des Repositories einrichten, und das geht derzeit nicht. Das Aufgabenblatt nennt Sonar nur als Beispiel. Die kognitive Komplexität, Sonars Hauptmetrik für Funktionen, wird lokal nach demselben Verfahren berechnet |
 
 ---
 
@@ -198,7 +270,7 @@ Wie in [Übung 4](Uebung4.md#anpassung-auf-python) ist das Aufgabenblatt auf Jav
 
 | Im Übungsblatt (Java) | Bei uns (Python) | Betrifft Aufgabe |
 |---|---|---|
-| SonarQube, IntelliJ Metrics | SonarQube Cloud (Python-Analyse), ergänzend Ruff | 1, 3 |
+| SonarQube, IntelliJ Metrics | SonarQube Cloud (Python-Analyse), bis zur Einrichtung lokal radon, flake8-cognitive-complexity, pylint und Ruff (A28) | 1, 3 |
 | JaCoCo | coverage.py über pytest-cov, ergänzend Mutationstests | 2 |
 | JavaFX, JavaScript/HTML | Streamlit (A25) | 4 |
 | UI-Tests (z. B. TestFX) | `streamlit.testing.v1.AppTest` mit pytest | 4 |

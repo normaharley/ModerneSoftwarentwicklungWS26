@@ -62,7 +62,7 @@ All code lives in `src/modernesoftwarentwicklungws26/`.
 | `auswertung` | Ergebnisverwaltung | `Ergebnis` read model after `AbstimmungBeendet` |
 | `shared` | Shared Kernel | IDs that cross a context boundary, `DomainEvent`, integration events, `Publisher` |
 
-`demo.py` is the composition root: it creates repositories, services and adapters and subscribes handlers to the publisher. `tests/integration/test_durchstich.py` wires everything the same way.
+`demo.py` is the composition root: `verdrahte()` creates repositories, services and adapters and subscribes handlers to the publisher; `Menue` is the terminal menu on top of it (Übung 5, M1). `tests/integration/test_durchstich.py` wires everything the same way.
 
 ### Layers inside a context
 

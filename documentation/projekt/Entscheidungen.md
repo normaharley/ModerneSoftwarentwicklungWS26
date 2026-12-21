@@ -231,17 +231,21 @@ Festgelegt vor Beginn von Übung 5. Begründungen und Abweichungen (A25 ff.) ste
 
 | ID | Entscheidung | Status | Branch | Quelle |
 |---|---|---|---|---|
-| E27 | SonarQube Cloud analysiert in der CI, das Quality Gate ist nur informativ (A26). Wartet noch auf die Einrichtung in SonarQube Cloud | `umgesetzt (nur uebung5)` | uebung5 | [Übung 5][u5fest] |
+| E27 | SonarQube Cloud analysiert in der CI, das Quality Gate ist nur informativ (A26). Wartet noch auf die Einrichtung in SonarQube Cloud, bis dahin E33 | `umgesetzt (nur uebung5)` | uebung5 | [Übung 5][u5fest] |
 | E28 | Oberfläche mit Streamlit im Package `oberflaeche`, geprüft wie der übrige Code (A25) | `entworfen, nicht gebaut` | – | [Übung 5][u5fest] |
 | E29 | Die Oberfläche zeigt Ergebnisse nur nach Ende und Veröffentlichung. R1 bleibt für `StimmenAbfrage` offen | `entworfen, nicht gebaut` | – | [Übung 5][u5fest] |
 | E30 | Die Oberfläche bietet nur Funktionen für Bürgerinnen und Bürger. Abstimmungen kommen aus Beispieldaten, Ergebnisse werden sofort veröffentlicht | `entworfen, nicht gebaut` | – | [Übung 5][u5fest] |
 | E31 | Fachsprache aus Übung 3 auch in der Oberfläche, keine Kategorie, „Bürgerstimme“ nur als Produktname (beantwortet F6) | `entworfen, nicht gebaut` | – | [Übung 5][u5fest] |
 | E32a | Zweigabdeckung dauerhaft erzwingen | `umgesetzt (nur uebung5)` | uebung5 | [Übung 5][u5cov] |
 | E32b | Einmalig Mutationstests (mutmut, A27) | `umgesetzt (nur uebung5)` | uebung5 | [Übung 5][u5mut] |
+| E33 | Metriken vorerst lokal mit radon, flake8-cognitive-complexity, pylint und Ruff, solange SonarQube Cloud nicht eingerichtet ist (A28) | `umgesetzt (nur uebung5)` | uebung5 | [Übung 5][u5met] |
+| E34 | `demo.main` aufgeteilt in `verdrahte()` und die Klasse `Menue` (M1). Ein Value Object `Zeitraum` (M2) würde A20 zurücknehmen und ist offen | `umgesetzt (nur uebung5)` | uebung5 | [Übung 5][u5m] |
 
 [u5fest]: ../Uebung5.md#festlegungen-vor-beginn
 [u5cov]: ../Uebung5.md#zweigabdeckung
 [u5mut]: ../Uebung5.md#mutationstests
+[u5met]: ../Uebung5.md#lokale-messung-ohne-sonar-vorher
+[u5m]: ../Uebung5.md#vorschläge-des-llm-m1m5
 
 [u2ci]: ../Uebung2.md#1-einführung-in-cicd
 [u2dep]: ../Uebung2.md#4-deployment-konzepte
