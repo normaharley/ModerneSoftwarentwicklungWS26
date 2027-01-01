@@ -77,7 +77,7 @@ SonarQube Cloud analysiert den Code nach jedem Push in der CI. So stimmen die Me
 
 Einrichtung durch das Team (braucht Admin-Rechte am Repository, der Free-Plan setzt ein öffentliches Repository voraus): In SonarQube Cloud das GitHub-Repository importieren, „Automatic Analysis“ abschalten, einen Token erzeugen und als Repository-Secret `SONAR_TOKEN` hinterlegen.
 
-**Stand:** Der Besitzer des Repositories kann SonarQube Cloud derzeit nicht einrichten, der Job `sonar` wird deshalb übersprungen. Damit Aufgabe 1 nicht wartet, messen wir mit lokalen Werkzeugen (A28). Das Aufgabenblatt nennt SonarQube nur als Beispiel. Die Sonar-Werte tragen wir nach, sobald der Scan läuft.
+**Stand:** Für Aufgabe 1 haben wir zunächst lokal gemessen (A28). Für Aufgabe 3 liegt inzwischen eine SonarQube-Analyse von `main` vor. Ob der CI-Job auf `uebung5` die Coverage überträgt, ist noch offen.
 
 #### Ergänzende Messung mit Ruff (vorher)
 
@@ -239,7 +239,50 @@ Ab Zyklus 20 war der Code schon richtig, nur die Tests zu schwach. „Rot“ hei
 
 ### 3. Technical Debt und Regelverletzungen mit LLM analysieren
 
-*Noch nicht bearbeitet.*
+#### Messgrundlage
+
+Am 01.01.2027 haben wir die 22 offenen Meldungen aus SonarQube Cloud für [`main` nach Übung 4](https://github.com/normaharley/ModerneSoftwarentwicklungWS26/tree/c303dbee34e5b1cc654c1041a495c836544c70a6) mit den gemeldeten Codezeilen verglichen. 14 Meldungen betreffen die CI (Security, C), acht die Tests (Reliability, C). Für die Wartbarkeit meldet Sonar keine offenen Punkte (A). Das Quality Gate war noch nicht berechnet, die Coverage fehlte und zwei Analysewarnungen waren offen. Die 355 bestandenen Tests und 100 % Abdeckung aus Aufgabe 2 stammen aus dem lokalen Lauf auf dem Stand von Übung 5.
+
+#### Vier Ursachen für 22 Meldungen
+
+| ID | Fundstelle | Sonar | Unsere Einschätzung und Empfehlung |
+|---|---|---|---|
+| D1 | [ci.yml](https://github.com/normaharley/ModerneSoftwarentwicklungWS26/blob/c303dbee/.github/workflows/ci.yml#L14), Z. 14 und 31 | 2 × High | **Hoch.** Beide Jobs verwenden `astral-sh/setup-uv@v7`. Das Tag kann später auf einen anderen Stand zeigen. Beide Aufrufe auf denselben geprüften vollständigen Commit-Hash festlegen und Updates gezielt prüfen. |
+| D2 | ci.yml, Z. 16, 18, 20, 22, 24, 33, 35 | 7 × Medium | **Mittel.** Beim Bauen aus Quellpaketen kann fremder Build-Code laufen. Vor einer Umstellung auf `--no-build` in einer frischen Umgebung prüfen, ob alle benötigten Pakete als Wheels vorliegen und sich eVote selbst noch installieren lässt. |
+| D3 | ci.yml, Z. 18, 20, 22, 24, 35 | 5 × Medium | **Gering.** Beide Jobs führen bereits `uv sync --locked` aus. Die fünf folgenden `uv run`-Aufrufe können die Sperre zusätzlich mit `--locked` durchsetzen. Dadurch fällt ein Widerspruch zwischen Projektdatei und Lockdatei auch bei einzeln ausgeführten Schritten auf. |
+| D4 | Tests zu Adresse, MeldeId, Events, IDs, StimmzettelId, Stimme und WählerToken | 8 × Medium | **Gering.** Links und rechts steht derselbe Ausdruck, aber jeder Aufruf wird erneut ausgeführt. Sieben Vergleiche prüfen Wertgleichheit oder Hashwerte, einer die Wiederholbarkeit der Token-Erzeugung. Testabsicht erhalten und die beiden Ergebnisse getrennt benennen. |
+
+Sonar veranschlagt je Fundstelle 30 Minuten für D1, eine Stunde für D2 und D3 sowie fünf Minuten für D4. Das ergibt rechnerisch 13 h 40 min. Für die Planung würden wir die Änderungen pro Ursache bündeln. Eine gemeinsame Prüfung der Build-Voraussetzungen deckt beispielsweise beide CI-Jobs ab.
+
+#### Duplizierung und Abhängigkeiten
+
+**D5 – Zeitzonenprüfung (gering).** Sonar zeigt 0,0 % Duplizierung. Beim manuellen Vergleich auf `uebung5` fanden wir dieselbe Prüfung in `_mit_zeitzone` in drei Dateien unter `src/modernesoftwarentwicklungws26/`:
+
+- `identity/domain/model/value_objects.py`, Z. 44
+- `abstimmung/domain/model/abstimmung.py`, Z. 24
+- `stimmabgabe/domain/model/stimmzettel.py`, Z. 24
+
+Alle drei Funktionen lehnen Zeitpunkte ohne Zeitzone ab. Ändert sich diese Regel, könnten die Prüfungen auseinanderlaufen. Das LLM schlug eine gemeinsame Funktion in `shared` vor. Bei der kurzen Prüfung würden wir die drei Contexts vorerst unabhängig halten. Eine gemeinsame Funktion lohnt sich, wenn die Regel in allen drei Contexts dauerhaft gleich bleiben soll und umfangreicher wird.
+
+**D6 – Verfügbare Updates (vorläufig gering).** Mit `uv tree --outdated` haben wir am 01.01.2027 lokal die aufgelösten Paketversionen verglichen. Die [uv.lock](../uv.lock) ist auf `main` (`c303dbee`) und `uebung5` (`ba5e44d`) identisch. Mehrfach im Baum auftauchende Pakete zählen einmal.
+
+| Art | Paket | Gesperrt | Verfügbar |
+|---|---|---|---|
+| Direkt | import-linter | 2.17 | 2.18 |
+| Direkt | mypy | 2.4.1 | 2.5.0 |
+| Direkt | pytest | 9.1.1 | 9.2.0 |
+| Direkt | ruff | 0.17.2 | 0.17.8 |
+| Transitiv | grimp | 3.20 | 3.21 |
+| Transitiv | markdown-it-py | 4.3.0 | 4.4.0 |
+| Transitiv | pygments | 2.21.0 | 2.21.1 |
+| Transitiv | packaging | 26.3 | 26.4 |
+| Transitiv | coverage | 7.17.0 | 7.18.1 |
+
+Alle neun Pakete gehören zur Entwicklungsumgebung. Die Versionsabstände allein belegen weder eine Sicherheitslücke noch einen konkreten Wartungsaufwand. Vor einem Update würden wir die Änderungshinweise prüfen, die direkten Werkzeuge einzeln aktualisieren, Änderungen der transitiven Pakete in `uv.lock` kontrollieren und jeweils `make check` ausführen.
+
+#### Einsatz des LLM
+
+ChatGPT hat die Meldungen gruppiert, die Fundstellen im Code verglichen und Empfehlungen vorgeschlagen. Besonders bei D4 war der Testzweck entscheidend. Im [Token-Test](../tests/stimmabgabe/domain/service/test_waehler_token_service.py#L35) muss der Service zweimal aufgerufen werden. Würde man das Ergebnis nur einmal berechnen und mit sich selbst vergleichen, könnte der Test eine unerwartete Änderung des Tokens nicht mehr erkennen. Die Empfehlungen sind noch nicht umgesetzt.
 
 ### 4. Frontend-Entwicklung und Erweiterung der Anwendung
 
@@ -260,7 +303,7 @@ Die Nummern setzen die Tabelle aus [Übung 4](Uebung4.md#abweichungen-von-der-vo
 | A25 | Aufgabe 4: Oberfläche mit JavaFX (Desktop) oder JavaScript/HTML (Web) | Web-Oberfläche mit [Streamlit](https://streamlit.io/) in Python | Das Team hat mit Streamlit begonnen (`3f3dff6`). Die Oberfläche ruft die Services direkt im selben Prozess auf, eine eigene HTTP-Schnittstelle braucht es nicht, solange alles im Arbeitsspeicher liegt. mypy, pytest und import-linter prüfen sie wie das Backend. |
 | A26 | AGENTS.md: eine neue Prüfung kommt in `make check` **und** in die CI | SonarQube Cloud läuft nur in der CI, das Quality Gate blockiert nicht | Die Analyse braucht den Server von SonarQube Cloud und lässt sich lokal nicht ausführen. Solange das Gate nur in der CI wirkt, wäre es eine Prüfung, die man lokal nicht reproduzieren kann. Deshalb bleibt es vorerst informativ. |
 | A27 | AGENTS.md: ein neues Werkzeug kommt in `make check` **und** in die CI | mutmut läuft nur einmalig und lokal, ohne feste Abhängigkeit (`uv run --with mutmut==3.10.0`) | Das Ergebnis braucht eine Einordnung von Hand: Äquivalente Mutanten und geänderte Meldungstexte überleben zu Recht. Als automatische Prüfung gäbe es dauernd Fehlalarme. Festgelegt in E32 („einmalig“) |
-| A28 | Festlegung vor Beginn: Metriken für Aufgaben 1 und 3 aus SonarQube Cloud | Vorerst lokal gemessen mit radon, flake8-cognitive-complexity, pylint und Ruff, einmalig über `uv run --with` ohne feste Abhängigkeit. Sonar bleibt in der CI eingerichtet | SonarQube Cloud kann nur der Besitzer des Repositories einrichten, und das geht derzeit nicht. Das Aufgabenblatt nennt Sonar nur als Beispiel. Die kognitive Komplexität, Sonars Hauptmetrik für Funktionen, wird lokal nach demselben Verfahren berechnet |
+| A28 | Festlegung vor Beginn: Metriken für Aufgaben 1 und 3 aus SonarQube Cloud | Vorerst lokal gemessen mit radon, flake8-cognitive-complexity, pylint und Ruff, einmalig über `uv run --with` ohne feste Abhängigkeit. Sonar bleibt in der CI eingerichtet | Bei der Messung für Aufgabe 1 stand die Sonar-Analyse noch aus. Für Aufgabe 3 liegt sie inzwischen vor. Das Aufgabenblatt nennt Sonar nur als Beispiel. Die kognitive Komplexität, Sonars Hauptmetrik für Funktionen, wird lokal nach demselben Verfahren berechnet |
 
 ---
 
