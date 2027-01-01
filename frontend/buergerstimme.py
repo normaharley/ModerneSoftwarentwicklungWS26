@@ -1,9 +1,17 @@
 """Eigenständige lokale Demo auf Basis von frontend/Übersicht.py. Nur Testdaten."""
 from datetime import UTC, datetime, timedelta
 
+from abstimmung_controller import (
+    abstimmung_abrufen,
+    ergebnis_abrufen,
+    hat_teilgenommen,
+    stimme_abgeben,
+    stimme_aendern,
+)
+
 from modernesoftwarentwicklungws26.demo import verdrahte
 from modernesoftwarentwicklungws26.identity.domain.model.value_objects import (
-    Adresse, EmailAdresse, EinladungscodeWert, Meldeeintrag, MeldeId,
+    Adresse, Meldeeintrag, MeldeId,
 )
 from modernesoftwarentwicklungws26.identity.infrastructure.fake_melderegister import FakeMelderegister
 from modernesoftwarentwicklungws26.abstimmung.domain.model.abstimmung import Abstimmungsstatus
@@ -247,14 +255,13 @@ if "system" not in s:
     s.update(system=starten(), seite="start", person=None, verifiziert=None, mail="")
 app, aid, code = s.system
 app.abstimmung_service.pruefe_zeitplan(datetime.now(UTC))
-wahl = app.abstimmungen.finde_nach_id(aid)
+wahl = abstimmung_abrufen(app, aid)
 if wahl is None:
     st.error("Die Abstimmung fehlt.")
     st.stop()
 offen = wahl.status == Abstimmungsstatus.AKTIV
-resultat = None if offen else app.ergebnisse.finde_nach_abstimmung(aid)
-sichtbar = (wahl.status == Abstimmungsstatus.BEENDET and resultat is not None
-            and resultat.veroeffentlicht)
+resultat = ergebnis_abrufen(app, aid)
+sichtbar = resultat is not None
 
 links, rechts = st.columns([3, 1])
 links.markdown('<div class="brand">BÜRGERSTIMME.</div>', unsafe_allow_html=True)
@@ -340,7 +347,7 @@ def detail():
         if st.button("Konto verifizieren"):
             weiter("code")
     else:
-        dabei = app.stimmen.hat_teilgenommen(s.person, aid)
+        dabei = hat_teilgenommen(app, s.person, aid)
         if dabei:
             st.success("Stimme gespeichert. Du kannst sie bis zum Ende ändern.")
         optionen = {o.bezeichnung: o.id for o in wahl.optionen}
@@ -350,16 +357,20 @@ def detail():
                 if antwort is None:
                     st.warning("Wähle Ja oder Nein aus.")
                 else:
-                    speichern = app.stimmen.stimme_aendern if dabei else app.stimmen.stimme_abgeben
-                    speichern(s.person, aid, optionen[antwort], datetime.now(UTC))
+                    if dabei:
+                        stimme_aendern(app, s.person, aid, optionen[antwort])
+                    else: 
+                        stimme_abgeben(app, s.person, aid, optionen[antwort])
                     st.rerun()
     with st.expander("Demo-Steuerung"):
         if offen and st.button("Abstimmung beenden"):
             app.abstimmung_service.pruefe_zeitplan(wahl.endzeit)
             st.rerun()
-        if not offen and resultat is not None and st.button("Ergebnis veröffentlichen"):
-            app.auswertung.veroeffentliche(aid)
-            st.rerun()
+        if wahl.status == Abstimmungsstatus.BEENDET and not sichtbar:
+            if st.button("Ergebnis veröffentlichen"):
+                app.auswertung.veroeffentliche(aid)
+                st.rerun()
+    
 
 
 if s.seite != "start":
