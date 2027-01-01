@@ -3,8 +3,8 @@ from datetime import UTC, datetime
 from modernesoftwarentwicklungws26.demo import Anwendung
 from modernesoftwarentwicklungws26.identity.domain.model.value_objects import (
     Adresse,
-    EmailAdresse,
     EinladungscodeWert,
+    EmailAdresse,
 )
 from modernesoftwarentwicklungws26.shared.ids import PersonId
 

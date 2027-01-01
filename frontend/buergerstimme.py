@@ -1,6 +1,8 @@
 """Eigenständige lokale Demo auf Basis von frontend/Übersicht.py. Nur Testdaten."""
+
 from datetime import UTC, datetime, timedelta
 
+import streamlit as st
 from abstimmung_controller import (
     abstimmung_abrufen,
     ergebnis_abrufen,
@@ -8,15 +10,19 @@ from abstimmung_controller import (
     stimme_abgeben,
     stimme_aendern,
 )
+from auth_controller import anmelden, registrieren, verifizieren
 
+from modernesoftwarentwicklungws26.abstimmung.domain.model.abstimmung import Abstimmungsstatus
 from modernesoftwarentwicklungws26.demo import verdrahte
 from modernesoftwarentwicklungws26.identity.domain.model.value_objects import (
-    Adresse, Meldeeintrag, MeldeId,
+    Adresse,
+    Meldeeintrag,
+    MeldeId,
 )
-from modernesoftwarentwicklungws26.identity.infrastructure.fake_melderegister import FakeMelderegister
-from modernesoftwarentwicklungws26.abstimmung.domain.model.abstimmung import Abstimmungsstatus
-import streamlit as st
-from auth_controller import anmelden, registrieren, verifizieren
+from modernesoftwarentwicklungws26.identity.infrastructure.fake_melderegister import (
+    FakeMelderegister,
+)
+
 # ------------------------------------------------------------
 # Bürgerstimme – Übersicht der Bürgerbegehren
 # ------------------------------------------------------------
@@ -222,10 +228,13 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-st.markdown("""<style>
+st.markdown(
+    """<style>
 div[data-testid="stForm"] {background:white;border-radius:16px;padding:1.6rem}
 div[data-testid="stFormSubmitButton"] button {background:#235947;color:white;border:0}
-</style>""", unsafe_allow_html=True)
+</style>""",
+    unsafe_allow_html=True,
+)
 
 
 def starten():
@@ -236,8 +245,12 @@ def starten():
     app = verdrahte(FakeMelderegister([eintrag]), codes_gueltig_bis=jetzt + tag)
     aid = app.abstimmung_service.erstelle_abstimmung(
         "Mehr Grünflächen für unsere Stadt",
-        "Sollen zusätzliche öffentliche Grünflächen geschaffen und bestehende Parks erweitert werden?",
-        ["Ja", "Nein"], jetzt - tag, jetzt - timedelta(minutes=1), jetzt + tag,
+        "Sollen zusätzliche öffentliche Grünflächen geschaffen "
+        "und bestehende Parks erweitert werden?",
+        ["Ja", "Nein"],
+        jetzt - tag,
+        jetzt - timedelta(minutes=1),
+        jetzt + tag,
     )
     app.abstimmung_service.pruefe_zeitplan(jetzt)
     (brief,) = app.codes.finde_nach_melde_id(mid)
@@ -277,7 +290,9 @@ with rechts:
     elif s.seite == "start" and st.button("Anmelden"):
         weiter("login")
 
-st.caption("Lokale Demo · Nur Testdaten verwenden. Ein Testbrief pro Sitzung. Neuladen löscht alle Daten.")
+st.caption(
+    "Lokale Demo · Nur Testdaten verwenden. Ein Testbrief pro Sitzung. Neuladen löscht alle Daten."
+)
 if s.get("hinweis"):
     st.success(s.pop("hinweis"))
 if s.seite != "start" and st.button("← Zur Übersicht"):
@@ -316,7 +331,9 @@ def konto():
     elif s.seite == "code" and s.person is not None:
         st.title("Konto verifizieren")
         if s.verifiziert is not None:
-            st.info("Der einzige Testbrief wurde bereits eingelöst. Bitte das erste Konto verwenden.")
+            st.info(
+                "Der einzige Testbrief wurde bereits eingelöst. Bitte das erste Konto verwenden."
+            )
             return
         with st.expander("Testbrief öffnen"):
             st.caption("In dieser Demo ersetzt der Testbrief den Postversand.")
@@ -359,7 +376,7 @@ def detail():
                 else:
                     if dabei:
                         stimme_aendern(app, s.person, aid, optionen[antwort])
-                    else: 
+                    else:
                         stimme_abgeben(app, s.person, aid, optionen[antwort])
                     st.rerun()
     with st.expander("Demo-Steuerung"):
@@ -370,7 +387,6 @@ def detail():
             if st.button("Ergebnis veröffentlichen"):
                 app.auswertung.veroeffentliche(aid)
                 st.rerun()
-    
 
 
 if s.seite != "start":
@@ -569,4 +585,3 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
-

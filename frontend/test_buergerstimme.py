@@ -1,9 +1,12 @@
 from pathlib import Path
+
 from streamlit.testing.v1 import AppTest
 
 
 def test_vom_konto_zum_ergebnis():
-    app = AppTest.from_file(str(Path(__file__).with_name("buergerstimme.py")), default_timeout=15).run()
+    app = AppTest.from_file(
+        str(Path(__file__).with_name("buergerstimme.py")), default_timeout=15
+    ).run()
 
     def klick(label):
         next(b for b in app.button if b.label == label).click().run()
